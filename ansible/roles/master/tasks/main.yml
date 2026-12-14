@@ -1,7 +1,7 @@
 - name: Initialiser le cluster (kubeadm init)
   shell: |
-    kubeadm init 
-      --apiserver-advertise-address={{ master_ip }} 
+    kubeadm init \
+      --apiserver-advertise-address={{ master_ip }} \
       --pod-network-cidr={{ pod_network_cidr }}
   args:
     creates: /etc/kubernetes/admin.conf
