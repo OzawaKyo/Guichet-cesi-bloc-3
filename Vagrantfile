@@ -1,18 +1,18 @@
 Vagrant.configure("2") do |config|
     config.vm.box = "bento/debian-13"
     nodes = [
-        { name: "master1", ip: "192.168.194.10", ssh_port: 2222 },
-        { name: "worker1", ip: "192.168.194.11", ssh_port: 2200 },
-        { name: "worker2", ip: "192.168.194.12", ssh_port: 2201 }
+        { name: "master1", ip: "172.16.119.10", ssh_port: 2222 },
+        { name: "worker1", ip: "172.16.119.11", ssh_port: 2200 },
+        { name: "worker2", ip: "172.16.119.12", ssh_port: 2201 }
     ]
 
     nodes.each do |node|
         config.vm.define node[:name] do |node_config|
             node_config.vm.hostname = node[:name]
 
-            # L'alias 192.168.194.x n'est pas joignable depuis l'hôte : sans ça,
-            # `vagrant ssh` essaie de s'y connecter et reste bloqué.
-            # On passe donc toujours par le port SSH redirigé sur 127.0.0.1.
+            # `vagrant ssh` passe toujours par le port SSH redirigé sur 127.0.0.1,
+            # avec un port fixe par VM (pratique pour Termius). Ansible, lui,
+            # se connecte directement à l'IP 172.16.119.x sur le port 22.
             node_config.vm.network "forwarded_port", guest: 22, host: node[:ssh_port], id: "ssh"
             node_config.ssh.host = "127.0.0.1"
             node_config.ssh.port = node[:ssh_port]
