@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<Foundry>
+<VM>
+<ClientMetaData>
+<clientMetaDataAttributes/>
+<HistoryEventList/></ClientMetaData>
+<VMId type="string">52 41 f8 46 65 22 59 e1-1c 3c 00 21 cf b8 6c 18</VMId>
+<vmxPathName type="string">debian-13.1-amd64.vmx</vmxPathName></VM></Foundry>
