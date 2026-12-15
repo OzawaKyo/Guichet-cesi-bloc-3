@@ -1,0 +1,7 @@
+# Terraform : dossiers de plugins, états (contiennent des secrets) et variables locales
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

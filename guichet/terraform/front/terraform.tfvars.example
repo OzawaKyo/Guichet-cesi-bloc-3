@@ -1,0 +1,8 @@
+# Copier en terraform.tfvars pour surcharger les valeurs par défaut.
+# image         = "ghcr.io/ozawakyo/guichet-front:0.2.0"
+# replicas      = 2
+# catalogue_url = "http://catalogue.guichet-catalogue.svc.cluster.local:8081"
+
+# Token GitHub (classic, scope read:packages) : ne pas le mettre ici,
+# l'exporter avant terraform apply :
+#   export TF_VAR_registry_token=ghp_xxx

@@ -27,3 +27,25 @@ master1  172.16.119.10   SSH hôte : 127.0.0.1:2222
 worker1  172.16.119.11   SSH hôte : 127.0.0.1:2200
 worker2  172.16.119.12   SSH hôte : 127.0.0.1:2201
 Utilisateur : vagrant   Clés : .vagrant/machines/<vm>/vmware_desktop/private_key
+
+=== GUICHET : déploiement Terraform (1 projet par service) ===
+# Dossier : guichet/terraform/<service>   (catalogue, front)
+# 1. Construire l'image et la copier sur les workers (changer le tag à chaque nouvelle version)
+cd ~/Docs/cesi/dev/guichet/terraform
+./load-image.sh catalogue 0.1.0   # (sans GitHub)
+./load-image.sh front 0.1.0
+# 2. Déployer un service (indépendamment des autres)
+cd catalogue && terraform init && terraform apply
+cd ../front  && terraform init && terraform apply
+#    nouvelle version : terraform apply -var image=guichet/front:0.2.0
+# 3. Vérifier
+vagrant ssh master1 -c "kubectl get pods -A -l app.kubernetes.io/part-of=guichet"
+# Front : http://172.16.119.11:30080    API : http://172.16.119.11:30081/api/events
+# Supprimer un service : terraform destroy (dans son dossier)
+
+=== GUICHET : images via GitHub Packages (ghcr.io) ===
+# Publier une version : la GitHub Action construit et pousse les 2 images
+git tag v0.2.0 && git push origin v0.2.0      # -> ghcr.io/ozawakyo/guichet-*:0.2.0
+# Déployer (token GitHub classic, scope read:packages)
+export TF_VAR_registry_token=ghp_xxx
+terraform apply -var image=ghcr.io/ozawakyo/guichet-front:0.2.0
