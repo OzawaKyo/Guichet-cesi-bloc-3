@@ -1,0 +1,26 @@
+@let e = event();
+<a class="card glass" [routerLink]="['/evenements', e.id]">
+  <div class="art" [style.background-position]="artPosition()" aria-hidden="true">
+    <span class="art-word">{{ e.categoryLabel }}</span>
+  </div>
+
+  <div class="body">
+    <div class="top">
+      <span class="chip">{{ e.categoryLabel }}</span>
+      <time class="date" [attr.datetime]="e.startsAt">
+        <span class="day">{{ e.startsAt | date: 'dd' }}</span>
+        <span class="month">{{ e.startsAt | date: 'MMM' }}</span>
+      </time>
+    </div>
+
+    <h3 class="title">{{ e.title }}</h3>
+    @if (e.artist) {
+      <p class="artist">{{ e.artist }}</p>
+    }
+
+    <div class="meta">
+      <span>{{ e.venue.name }} · {{ e.venue.city }}</span>
+      <span class="price">dès {{ e.priceFrom | currency: 'EUR' : 'symbol' : '1.0-2' }}</span>
+    </div>
+  </div>
+</a>

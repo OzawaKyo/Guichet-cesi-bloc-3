@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: catalogue
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5436/catalogue}
+    username: ${DB_USER:guichet}
+    password: ${DB_PASSWORD:guichet}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+catalogue:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}

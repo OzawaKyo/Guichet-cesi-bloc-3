@@ -1,0 +1,107 @@
+<a class="back" [routerLink]="isEdit() ? ['/evenements', id()] : ['/']">
+  <span aria-hidden="true">←</span> Annuler
+</a>
+
+<section class="panel glass">
+  <h1>{{ isEdit() ? "Modifier l'événement" : 'Nouvel événement' }}</h1>
+  <p class="lead">Les champs marqués d'un * sont obligatoires.</p>
+
+  @if (isEdit() && existing.isLoading()) {
+    <p aria-live="polite">Chargement…</p>
+  } @else if (isEdit() && existing.error()) {
+    <p class="field-error" role="alert">Impossible de charger cet événement.</p>
+  } @else {
+    <form class="form" novalidate (submit)="save($event)">
+      <div class="field full">
+        <label for="title">Titre *</label>
+        <input id="title" class="input" [formField]="eventForm.title" [attr.aria-invalid]="eventForm.title().touched() && eventForm.title().invalid()" aria-describedby="title-error" />
+        <p id="title-error" class="field-error">
+          @if (eventForm.title().touched()) {
+            {{ eventForm.title().errors()[0]?.message }}
+          }
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="artist">Artiste / organisateur</label>
+        <input id="artist" class="input" [formField]="eventForm.artist" />
+        @if (eventForm.artist().touched() && eventForm.artist().invalid()) {
+          <p class="field-error">{{ eventForm.artist().errors()[0]?.message }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="category">Catégorie *</label>
+        <select id="category" class="input" [formField]="eventForm.category" [attr.aria-invalid]="eventForm.category().touched() && eventForm.category().invalid()" aria-describedby="category-error">
+          <option value="">Choisir…</option>
+          @for (cat of categories.value(); track cat.code) {
+            <option [value]="cat.code">{{ cat.label }}</option>
+          }
+        </select>
+        <p id="category-error" class="field-error">
+          @if (eventForm.category().touched()) {
+            {{ eventForm.category().errors()[0]?.message }}
+          }
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="startsAt">Date et heure *</label>
+        <input id="startsAt" class="input" type="datetime-local" [formField]="eventForm.startsAt" [attr.aria-invalid]="eventForm.startsAt().touched() && eventForm.startsAt().invalid()" aria-describedby="startsAt-error" />
+        <p id="startsAt-error" class="field-error">
+          @if (eventForm.startsAt().touched()) {
+            {{ eventForm.startsAt().errors()[0]?.message }}
+          }
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="venue">Lieu *</label>
+        <select id="venue" class="input" [formField]="eventForm.venueId" [attr.aria-invalid]="eventForm.venueId().touched() && eventForm.venueId().invalid()" aria-describedby="venue-error">
+          <option value="">Choisir…</option>
+          @for (v of venues.value(); track v.id) {
+            <option [value]="v.id">{{ v.name }} — {{ v.city }}</option>
+          }
+        </select>
+        <p id="venue-error" class="field-error">
+          @if (eventForm.venueId().touched()) {
+            {{ eventForm.venueId().errors()[0]?.message }}
+          }
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="price">Prix à partir de (€) *</label>
+        <input id="price" class="input" type="number" step="0.5" [formField]="eventForm.priceFrom" [attr.aria-invalid]="eventForm.priceFrom().touched() && eventForm.priceFrom().invalid()" aria-describedby="price-error" />
+        <p id="price-error" class="field-error">
+          @if (eventForm.priceFrom().touched()) {
+            {{ eventForm.priceFrom().errors()[0]?.message }}
+          }
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="image">URL d'image</label>
+        <input id="image" class="input" type="url" placeholder="https://…" [formField]="eventForm.imageUrl" />
+      </div>
+
+      <div class="field full">
+        <label for="description">Description</label>
+        <textarea id="description" class="input" [formField]="eventForm.description"></textarea>
+        @if (eventForm.description().touched() && eventForm.description().invalid()) {
+          <p class="field-error">{{ eventForm.description().errors()[0]?.message }}</p>
+        }
+      </div>
+
+      @if (serverError()) {
+        <p class="field-error full" role="alert">{{ serverError() }}</p>
+      }
+
+      <div class="actions full">
+        <button type="submit" class="btn btn-primary" [disabled]="eventForm().submitting()">
+          {{ eventForm().submitting() ? 'Enregistrement…' : isEdit() ? 'Enregistrer' : "Créer l'événement" }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

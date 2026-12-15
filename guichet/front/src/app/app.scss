@@ -1,0 +1,108 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  position: relative;
+  isolation: isolate;
+}
+
+main {
+  flex: 1;
+  padding-block: 2rem 4rem;
+  outline: none;
+}
+
+/* Fond : halos monochromes flous qui donnent de la matière au verre */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at top, #1a1a1a 0%, transparent 60%),
+    var(--bg);
+}
+
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.55;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+
+.orb-1 {
+  width: 520px;
+  height: 520px;
+  top: -140px;
+  left: -120px;
+  background: radial-gradient(circle, #ffffff 0%, transparent 70%);
+  opacity: 0.18;
+}
+
+.orb-2 {
+  width: 460px;
+  height: 460px;
+  top: 35%;
+  right: -140px;
+  background: radial-gradient(circle, #9a9a9a 0%, transparent 70%);
+  opacity: 0.28;
+  animation-duration: 32s;
+  animation-delay: -8s;
+}
+
+.orb-3 {
+  width: 380px;
+  height: 380px;
+  bottom: -160px;
+  left: 30%;
+  background: radial-gradient(circle, #d4d4d4 0%, transparent 70%);
+  opacity: 0.16;
+  animation-duration: 38s;
+  animation-delay: -16s;
+}
+
+.grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.05;
+  background-image: repeating-linear-gradient(0deg, #fff 0 1px, transparent 1px 3px);
+  mix-blend-mode: overlay;
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(60px, 40px, 0) scale(1.12);
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100px;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: #fff;
+  color: #050505;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:focus {
+    top: 1rem;
+  }
+}
+
+.footer {
+  padding-block: 2rem;
+  border-top: 1px solid var(--glass-border);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+
+  p {
+    margin: 0;
+  }
+}

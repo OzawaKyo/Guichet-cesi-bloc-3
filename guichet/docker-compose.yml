@@ -1,0 +1,21 @@
+# Base PostgreSQL de développement pour Guichet
+services:
+  catalogue-db:
+    image: postgres:16-alpine
+    container_name: guichet-catalogue-db
+    environment:
+      POSTGRES_DB: catalogue
+      POSTGRES_USER: guichet
+      POSTGRES_PASSWORD: guichet
+    ports:
+      - "5436:5432"
+    volumes:
+      - catalogue-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guichet -d catalogue"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  catalogue-data:

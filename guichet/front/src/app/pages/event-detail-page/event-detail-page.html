@@ -1,0 +1,84 @@
+<a class="back" routerLink="/"><span aria-hidden="true">←</span> Retour au catalogue</a>
+
+@if (event.error() || (!event.isLoading() && !event.hasValue())) {
+  <div class="state glass" role="alert">
+    <h1>Événement introuvable</h1>
+    <p>Il a peut-être été retiré du catalogue.</p>
+    <a class="btn" routerLink="/">Voir le catalogue</a>
+  </div>
+} @else if (event.hasValue()) {
+  @let e = event.value();
+  <article class="layout">
+    <header class="hero glass">
+      <div class="art" aria-hidden="true">
+        <span>{{ e.categoryLabel }}</span>
+      </div>
+      <div class="hero-content">
+        <span class="chip">{{ e.categoryLabel }}</span>
+        <h1>{{ e.title }}</h1>
+        @if (e.artist) {
+          <p class="artist">{{ e.artist }}</p>
+        }
+      </div>
+    </header>
+
+    <section class="info glass" aria-label="Informations pratiques">
+      <dl>
+        <div>
+          <dt>Date</dt>
+          <dd>
+            <time [attr.datetime]="e.startsAt">{{ e.startsAt | date: 'EEEE d MMMM y' }}</time>
+          </dd>
+        </div>
+        <div>
+          <dt>Heure</dt>
+          <dd>{{ e.startsAt | date: 'HH:mm' }}</dd>
+        </div>
+        <div>
+          <dt>Lieu</dt>
+          <dd>
+            {{ e.venue.name }}<br />
+            <span class="muted">{{ e.venue.address }}{{ e.venue.address ? ', ' : '' }}{{ e.venue.city }}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Capacité</dt>
+          <dd>{{ e.venue.capacity | number }} places</dd>
+        </div>
+      </dl>
+
+      <div class="price-box">
+        <span class="muted">À partir de</span>
+        <strong>{{ e.priceFrom | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
+        <button type="button" class="btn btn-primary" disabled>Billetterie bientôt disponible</button>
+      </div>
+    </section>
+
+    @if (e.description) {
+      <section class="description glass" aria-labelledby="about">
+        <h2 id="about">À propos</h2>
+        <p>{{ e.description }}</p>
+      </section>
+    }
+
+    <section class="admin glass" aria-label="Gestion de l'événement">
+      @if (!confirmingDelete()) {
+        <a class="btn" [routerLink]="['/evenements', e.id, 'modifier']">Modifier</a>
+        <button type="button" class="btn btn-danger" (click)="confirmingDelete.set(true)">Supprimer</button>
+      } @else {
+        <p>Supprimer définitivement « {{ e.title }} » ?</p>
+        <button type="button" class="btn btn-danger" [disabled]="deleting()" (click)="delete(e.id)">
+          {{ deleting() ? 'Suppression…' : 'Oui, supprimer' }}
+        </button>
+        <button type="button" class="btn" (click)="confirmingDelete.set(false)">Annuler</button>
+      }
+      @if (deleteError()) {
+        <p class="field-error" role="alert">La suppression a échoué. Réessayez.</p>
+      }
+    </section>
+  </article>
+} @else {
+  <div class="loading glass" aria-busy="true">
+    <span class="visually-hidden">Chargement de l'événement…</span>
+  </div>
+}

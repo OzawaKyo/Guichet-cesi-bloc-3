@@ -1,0 +1,97 @@
+<section class="hero">
+  <p class="eyebrow">Billetterie · Concerts &amp; événements</p>
+  <h1>Le catalogue</h1>
+  <p class="lead">Concerts, festivals, spectacles : trouvez la prochaine date à ne pas manquer.</p>
+</section>
+
+<section class="filters glass" aria-label="Filtres de recherche">
+  <div class="field search">
+    <label for="search">Rechercher</label>
+    <input
+      id="search"
+      class="input"
+      type="search"
+      placeholder="Titre ou artiste…"
+      autocomplete="off"
+      [value]="query()"
+      (input)="onQuery($any($event.target).value)"
+    />
+  </div>
+
+  <div class="field city">
+    <label for="city">Ville</label>
+    <select id="city" class="input" [value]="city()" (change)="selectCity($any($event.target).value)">
+      <option value="">Toutes les villes</option>
+      @for (c of cities.value(); track c) {
+        <option [value]="c">{{ c }}</option>
+      }
+    </select>
+  </div>
+
+  <div class="categories" role="group" aria-label="Catégorie">
+    <button type="button" class="pill" [class.active]="!category()" [attr.aria-pressed]="!category()" (click)="selectCategory('')">
+      Tout
+    </button>
+    @for (cat of categories.value(); track cat.code) {
+      <button
+        type="button"
+        class="pill"
+        [class.active]="category() === cat.code"
+        [attr.aria-pressed]="category() === cat.code"
+        (click)="selectCategory(cat.code)"
+      >
+        {{ cat.label }}
+      </button>
+    }
+  </div>
+</section>
+
+<section class="results" aria-labelledby="results-title">
+  <div class="results-head">
+    <h2 id="results-title">À venir</h2>
+    <p class="count" aria-live="polite">
+      @if (results.hasValue()) {
+        {{ results.value().totalElements }} événement{{ results.value().totalElements > 1 ? 's' : '' }}
+      }
+    </p>
+  </div>
+
+  @if (results.error()) {
+    <div class="state glass" role="alert">
+      <p>Le catalogue est momentanément indisponible.</p>
+      <button type="button" class="btn" (click)="results.reload()">Réessayer</button>
+    </div>
+  } @else if (results.hasValue() && results.value().content.length === 0) {
+    <div class="state glass">
+      <p>Aucun événement ne correspond à votre recherche.</p>
+      @if (hasFilters()) {
+        <button type="button" class="btn" (click)="reset()">Effacer les filtres</button>
+      }
+    </div>
+  } @else {
+    <ul class="grid" [attr.aria-busy]="results.isLoading()">
+      @if (results.hasValue()) {
+        @for (event of results.value().content; track event.id) {
+          <li><g-event-card [event]="event" /></li>
+        }
+      } @else {
+        @for (s of skeletons; track s) {
+          <li class="skeleton glass" aria-hidden="true"></li>
+        }
+      }
+    </ul>
+
+    @if (results.hasValue() && results.value().totalPages > 1) {
+      @let p = results.value();
+      <nav class="pager" aria-label="Pagination">
+        <button type="button" class="btn" [disabled]="p.page === 0" (click)="goTo(p.page - 1)">
+          <span aria-hidden="true">←</span> Précédent
+        </button>
+        <span class="page-info">Page {{ p.page + 1 }} / {{ p.totalPages }}</span>
+        <button type="button" class="btn" [disabled]="p.page + 1 >= p.totalPages" (click)="goTo(p.page + 1)">
+          Suivant <span aria-hidden="true">→</span>
+        </button>
+      </nav>
+    }
+  }
+</section>

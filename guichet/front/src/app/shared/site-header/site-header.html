@@ -1,0 +1,27 @@
+<header class="header">
+  <div class="container">
+    <nav class="bar glass" aria-label="Navigation principale">
+      <a class="brand" routerLink="/" aria-label="Guichet, retour au catalogue">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span class="brand-name">GUICHET</span>
+      </a>
+
+      <ul class="links">
+        <li>
+          <a
+            routerLink="/"
+            routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            ariaCurrentWhenActive="page"
+            >Catalogue</a
+          >
+        </li>
+        <li>
+          <a class="btn btn-primary add" routerLink="/evenements/nouveau">
+            <span aria-hidden="true">+</span> Ajouter un événement
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>

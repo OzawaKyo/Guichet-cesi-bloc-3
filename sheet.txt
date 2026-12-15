@@ -1,0 +1,29 @@
+CHEAT SHEET - Cluster Kubernetes (Vagrant + Ansible)
+À lancer depuis ~/Docs/cesi/dev
+
+== Démarrer ==
+vagrant up                                          # allume les 3 VM (et les crée si besoin)
+cd ansible && ansible-playbook site.yml && cd ..    # installe et configure Kubernetes
+vagrant ssh master1 -c "kubectl get nodes -o wide"  # vérifie : 3 nœuds en Ready
+
+Après un simple "vagrant halt", le cluster est déjà installé : un "vagrant up" suffit.
+Relancer le playbook ne casse rien.
+
+== Arrêter ==
+vagrant halt                                        # éteint les 3 VM, le cluster est conservé
+
+== Tout recommencer de zéro ==
+vagrant destroy -f && vagrant up && (cd ansible && ansible-playbook site.yml)
+(après un destroy, Vagrant génère de nouvelles clés SSH : les réimporter dans Termius)
+
+== Utiles au quotidien ==
+vagrant status                                      # état des VM
+vagrant ssh master1                                 # se connecter au master
+vagrant ssh master1 -c "kubectl get pods -A"        # état de tous les pods
+cd ansible && ansible cluster -m ping               # vérifier qu'Ansible joint les 3 VM
+
+== Infos ==
+master1  172.16.119.10   SSH hôte : 127.0.0.1:2222
+worker1  172.16.119.11   SSH hôte : 127.0.0.1:2200
+worker2  172.16.119.12   SSH hôte : 127.0.0.1:2201
+Utilisateur : vagrant   Clés : .vagrant/machines/<vm>/vmware_desktop/private_key
