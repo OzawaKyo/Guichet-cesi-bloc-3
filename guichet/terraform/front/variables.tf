@@ -75,6 +75,12 @@ variable "catalogue_url" {
   default     = "http://catalogue.guichet-catalogue.svc.cluster.local:8081"
 }
 
+variable "payment_url" {
+  description = "URL interne du service paiement, vers laquelle nginx relaie /api/payments"
+  type        = string
+  default     = "http://payment.guichet-payment.svc.cluster.local:8083"
+}
+
 variable "reservation_url" {
   description = "URL interne du service réservation, vers laquelle nginx relaie /api/reservations"
   type        = string

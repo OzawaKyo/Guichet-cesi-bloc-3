@@ -32,5 +32,10 @@ export const routes: Routes = [
     title: 'Guichet — Réservation',
     loadComponent: () => import('./pages/reservation-page/reservation-page').then((m) => m.ReservationPage),
   },
+  {
+    path: 'paiement/retour',
+    title: 'Guichet — Paiement',
+    loadComponent: () => import('./pages/payment-return-page/payment-return-page').then((m) => m.PaymentReturnPage),
+  },
   { path: '**', redirectTo: '' },
 ];

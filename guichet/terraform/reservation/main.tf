@@ -260,6 +260,11 @@ resource "kubernetes_deployment_v1" "api" {
           }
 
           env {
+            name  = "KAFKA_BOOTSTRAP_SERVERS"
+            value = var.kafka_bootstrap_servers
+          }
+
+          env {
             name  = "CORS_ALLOWED_ORIGINS"
             value = var.cors_allowed_origins
           }

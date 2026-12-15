@@ -52,7 +52,17 @@ git tag v0.2.0 && git push origin v0.2.0      # -> ghcr.io/ozawakyo/guichet-*:0.
 terraform apply -var image=ghcr.io/ozawakyo/guichet-front:0.2.0
 
 === GUICHET : dev local (hors cluster) ===
-cd ~/Docs/cesi/dev/guichet && docker compose up -d        # bases : catalogue 5436, reservation 5437
+cd ~/Docs/cesi/dev/guichet && docker compose up -d        # bases 5436/5437/5438 + Kafka 9092
 cd catalogue   && ./mvnw spring-boot:run                     # :8081
 cd reservation && ./mvnw spring-boot:run                     # :8082 (appelle le catalogue)
-cd front       && npx ng serve                               # :4200 (proxy /api/reservations -> 8082, /api -> 8081)
+STRIPE_SECRET_KEY=sk_test_... ./mvnw spring-boot:run       # dans payment/ : :8083
+cd front       && npx ng serve                               # :4200 (proxy /api/payments, /api/reservations, /api)
+
+=== GUICHET : paiement (Stripe + Kafka) ===
+# Flux : réservation (PENDING_PAYMENT, 30 min) -> Kafka guichet.reservations -> payment
+#        -> Stripe Checkout -> payment -> Kafka guichet.payments -> réservation CONFIRMED
+# Carte de test Stripe : 4242 4242 4242 4242, date future, CVC quelconque
+# Déploiement complet (Kafka + 4 services), demande la clé sk_test_ :
+cd ~/Docs/cesi/dev/guichet/terraform && ./deploy.sh 0.3.0
+# Voir les messages Kafka (cluster) :
+vagrant ssh master1 -c "kubectl -n guichet-kafka exec kafka-0 -- /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic guichet.payments --from-beginning --max-messages 5"

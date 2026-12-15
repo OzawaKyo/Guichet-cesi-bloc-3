@@ -63,12 +63,15 @@ public class Reservation {
     @Column(name = "cancelled_at")
     private LocalDateTime cancelledAt;
 
+    @Column(name = "payment_deadline")
+    private LocalDateTime paymentDeadline;
+
     protected Reservation() {
     }
 
     public Reservation(String reference, Long eventId, String eventTitle, LocalDateTime eventStartsAt,
             String venueName, String venueCity, String customerName, String customerEmail, int quantity,
-            BigDecimal unitPrice, LocalDateTime createdAt) {
+            BigDecimal unitPrice, LocalDateTime createdAt, LocalDateTime paymentDeadline) {
         this.reference = reference;
         this.eventId = eventId;
         this.eventTitle = eventTitle;
@@ -80,13 +83,37 @@ public class Reservation {
         this.quantity = quantity;
         this.unitPrice = unitPrice;
         this.totalPrice = unitPrice.multiply(BigDecimal.valueOf(quantity));
-        this.status = ReservationStatus.CONFIRMED;
         this.createdAt = createdAt;
+        // Gratuit : rien à payer, la réservation est confirmée tout de suite.
+        if (totalPrice.signum() == 0) {
+            this.status = ReservationStatus.CONFIRMED;
+        } else {
+            this.status = ReservationStatus.PENDING_PAYMENT;
+            this.paymentDeadline = paymentDeadline;
+        }
+    }
+
+    public boolean isActive() {
+        return status == ReservationStatus.PENDING_PAYMENT || status == ReservationStatus.CONFIRMED;
+    }
+
+    public void confirm() {
+        this.status = ReservationStatus.CONFIRMED;
+        this.paymentDeadline = null;
     }
 
     public void cancel(LocalDateTime now) {
-        this.status = ReservationStatus.CANCELLED;
+        close(ReservationStatus.CANCELLED, now);
+    }
+
+    public void expire(LocalDateTime now) {
+        close(ReservationStatus.EXPIRED, now);
+    }
+
+    private void close(ReservationStatus finalStatus, LocalDateTime now) {
+        this.status = finalStatus;
         this.cancelledAt = now;
+        this.paymentDeadline = null;
     }
 
     public Long getId() { return id; }
@@ -104,4 +131,5 @@ public class Reservation {
     public ReservationStatus getStatus() { return status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getCancelledAt() { return cancelledAt; }
+    public LocalDateTime getPaymentDeadline() { return paymentDeadline; }
 }

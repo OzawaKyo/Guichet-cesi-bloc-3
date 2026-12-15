@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -18,12 +19,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import fr.guichet.reservation.catalogue.CatalogueClient;
 import fr.guichet.reservation.catalogue.CatalogueEvent;
 import fr.guichet.reservation.common.BookingConflictException;
 import fr.guichet.reservation.common.NotFoundException;
+import fr.guichet.reservation.events.ReservationEvent;
 import fr.guichet.reservation.inventory.EventInventory;
 import fr.guichet.reservation.inventory.EventInventoryRepository;
 
@@ -40,13 +44,16 @@ class ReservationServiceTest {
     private CatalogueClient catalogue;
     @Mock
     private ReferenceGenerator references;
+    @Mock
+    private ApplicationEventPublisher events;
 
     private ReservationService service;
 
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneId.of("UTC"));
-        service = new ReservationService(reservations, inventories, catalogue, references, clock);
+        service = new ReservationService(reservations, inventories, catalogue, references, events, clock,
+                Duration.ofMinutes(30));
     }
 
     private static CatalogueEvent event(LocalDateTime startsAt) {
@@ -72,9 +79,13 @@ class ReservationServiceTest {
         assertThat(dto.totalPrice()).isEqualByComparingTo("118.50");
         assertThat(dto.customerName()).isEqualTo("Alice Martin");
         assertThat(dto.customerEmail()).isEqualTo("alice@example.com");
-        assertThat(dto.status()).isEqualTo(ReservationStatus.CONFIRMED);
+        assertThat(dto.status()).isEqualTo(ReservationStatus.PENDING_PAYMENT);
+        assertThat(dto.paymentDeadline()).isEqualTo(NOW.plusMinutes(30));
         assertThat(inventory.remaining()).isEqualTo(97);
         verify(inventories).createIfAbsent(7L, 100);
+        ReservationEvent published = published();
+        assertThat(published.type()).isEqualTo(ReservationEvent.CREATED);
+        assertThat(published.totalAmount()).isEqualByComparingTo("118.50");
     }
 
     @Test
@@ -107,13 +118,50 @@ class ReservationServiceTest {
         assertThatThrownBy(() -> service.book(request(1))).isInstanceOf(NotFoundException.class);
     }
 
+    private ReservationEvent published() {
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(events).publishEvent(captor.capture());
+        return (ReservationEvent) captor.getValue();
+    }
+
+    private static Reservation pendingReservation() {
+        return new Reservation("G-ABCDEFGH", 7L, "Nova Echo", NOW.plusDays(10), "Zénith Paris", "Paris", "Alice",
+                "alice@example.com", 2, new BigDecimal("39.50"), NOW.minusMinutes(5), NOW.plusMinutes(25));
+    }
+
     @Test
-    void cancelReleasesSeats() {
-        Reservation reservation = new Reservation("G-ABCDEFGH", 7L, "Nova Echo", NOW.plusDays(10), "Zénith Paris",
-                "Paris", "Alice", "alice@example.com", 2, new BigDecimal("39.50"), NOW.minusDays(1));
+    void paymentSucceededConfirmsReservation() {
+        Reservation reservation = pendingReservation();
+        when(reservations.lockByReference("G-ABCDEFGH")).thenReturn(Optional.of(reservation));
+
+        service.onPaymentSucceeded("G-ABCDEFGH");
+
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
+        assertThat(reservation.getPaymentDeadline()).isNull();
+    }
+
+    @Test
+    void overduePaymentsExpireAndReleaseSeats() {
+        Reservation reservation = pendingReservation();
         EventInventory inventory = new EventInventory(7L, 100);
         inventory.reserve(2);
-        when(reservations.findByReference("G-ABCDEFGH")).thenReturn(Optional.of(reservation));
+        when(reservations.lockOverdue(any(), any())).thenReturn(java.util.List.of(reservation));
+        when(inventories.findForUpdate(7L)).thenReturn(Optional.of(inventory));
+
+        assertThat(service.expireOverduePayments()).isEqualTo(1);
+
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.EXPIRED);
+        assertThat(inventory.remaining()).isEqualTo(100);
+        assertThat(published().type()).isEqualTo(ReservationEvent.CANCELLED);
+    }
+
+    @Test
+    void cancelReleasesSeats() {
+        Reservation reservation = pendingReservation();
+        reservation.confirm();
+        EventInventory inventory = new EventInventory(7L, 100);
+        inventory.reserve(2);
+        when(reservations.lockByReference("G-ABCDEFGH")).thenReturn(Optional.of(reservation));
         when(inventories.findForUpdate(7L)).thenReturn(Optional.of(inventory));
 
         ReservationDto dto = service.cancel("g-abcdefgh");
@@ -121,6 +169,7 @@ class ReservationServiceTest {
         assertThat(dto.status()).isEqualTo(ReservationStatus.CANCELLED);
         assertThat(dto.cancelledAt()).isEqualTo(NOW);
         assertThat(inventory.remaining()).isEqualTo(100);
+        assertThat(published().type()).isEqualTo(ReservationEvent.CANCELLED);
         assertThatThrownBy(() -> service.cancel("G-ABCDEFGH"))
                 .isInstanceOf(BookingConflictException.class)
                 .hasMessageContaining("déjà annulée");

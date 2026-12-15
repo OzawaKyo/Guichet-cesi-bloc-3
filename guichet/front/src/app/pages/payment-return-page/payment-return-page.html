@@ -1,0 +1,35 @@
+<section class="panel glass" aria-live="polite">
+  @switch (step()) {
+    @case ('checking') {
+      <span class="spinner" aria-hidden="true"></span>
+      <h1>Vérification du paiement…</h1>
+      <p class="muted">Ne fermez pas cette page.</p>
+    }
+    @case ('confirmed') {
+      <span class="icon" aria-hidden="true">✓</span>
+      <h1>Paiement reçu, réservation confirmée</h1>
+      <p class="muted">Un reçu Stripe vous est envoyé par e-mail.</p>
+      <a class="btn btn-primary" [routerLink]="['/reservations', ref()]">Voir mon billet</a>
+    }
+    @case ('processing') {
+      <span class="icon" aria-hidden="true">…</span>
+      <h1>Paiement en cours de traitement</h1>
+      <p class="muted">Votre réservation sera confirmée dans quelques instants.</p>
+      <a class="btn btn-primary" [routerLink]="['/reservations', ref()]">Voir ma réservation</a>
+    }
+    @case ('failed') {
+      <span class="icon" aria-hidden="true">×</span>
+      <h1>Paiement non abouti</h1>
+      <p class="muted">Le délai de paiement est dépassé ou la réservation a été annulée. Aucun montant n'a été débité.</p>
+      <a class="btn" routerLink="/">Retour au catalogue</a>
+    }
+    @default {
+      <span class="icon" aria-hidden="true">!</span>
+      <h1>Impossible de vérifier le paiement</h1>
+      <p class="muted">{{ message() }}</p>
+      @if (ref()) {
+        <a class="btn" [routerLink]="['/reservations', ref()]">Voir ma réservation</a>
+      }
+    }
+  }
+</section>

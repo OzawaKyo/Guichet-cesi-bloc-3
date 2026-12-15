@@ -1,9 +1,15 @@
 package fr.guichet.reservation.booking;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,6 +17,7 @@ import fr.guichet.reservation.catalogue.CatalogueClient;
 import fr.guichet.reservation.catalogue.CatalogueEvent;
 import fr.guichet.reservation.common.BookingConflictException;
 import fr.guichet.reservation.common.NotFoundException;
+import fr.guichet.reservation.events.ReservationEvent;
 import fr.guichet.reservation.inventory.AvailabilityDto;
 import fr.guichet.reservation.inventory.EventInventory;
 import fr.guichet.reservation.inventory.EventInventoryRepository;
@@ -18,21 +25,30 @@ import fr.guichet.reservation.inventory.EventInventoryRepository;
 @Service
 public class ReservationService {
 
+    private static final Logger log = LoggerFactory.getLogger(ReservationService.class);
+    private static final int EXPIRATION_BATCH = 50;
+
     private final ReservationRepository reservations;
     private final EventInventoryRepository inventories;
     private final CatalogueClient catalogue;
     private final ReferenceGenerator references;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
+    private final Duration paymentTimeout;
 
     public ReservationService(ReservationRepository reservations, EventInventoryRepository inventories,
-            CatalogueClient catalogue, ReferenceGenerator references, Clock clock) {
+            CatalogueClient catalogue, ReferenceGenerator references, ApplicationEventPublisher events, Clock clock,
+            @Value("${reservation.payment-timeout}") Duration paymentTimeout) {
         this.reservations = reservations;
         this.inventories = inventories;
         this.catalogue = catalogue;
         this.references = references;
+        this.events = events;
         this.clock = clock;
+        this.paymentTimeout = paymentTimeout;
     }
 
+    /** Bloque les places ; la réservation attend son paiement (sauf si gratuite). */
     @Transactional
     public ReservationDto book(ReservationRequest request) {
         CatalogueEvent event = upcomingEvent(request.eventId());
@@ -47,30 +63,80 @@ public class ReservationService {
         }
         inventory.reserve(quantity);
 
-        Reservation reservation = new Reservation(references.next(), event.id(), event.title(), event.startsAt(),
-                event.venue().name(), event.venue().city(), request.customerName().trim(),
-                request.customerEmail().trim().toLowerCase(), quantity, event.priceFrom(), LocalDateTime.now(clock));
-        return ReservationDto.from(reservations.save(reservation));
-    }
+        LocalDateTime now = now();
+        Reservation reservation = reservations.save(new Reservation(references.next(), event.id(), event.title(),
+                event.startsAt(), event.venue().name(), event.venue().city(), request.customerName().trim(),
+                request.customerEmail().trim().toLowerCase(), quantity, event.priceFrom(), now,
+                now.plus(paymentTimeout)));
 
-    @Transactional
-    public ReservationDto cancel(String reference) {
-        Reservation reservation = find(reference);
-        if (reservation.getStatus() == ReservationStatus.CANCELLED) {
-            throw new BookingConflictException("Cette réservation est déjà annulée.");
+        if (reservation.getStatus() == ReservationStatus.PENDING_PAYMENT) {
+            events.publishEvent(new ReservationEvent(ReservationEvent.CREATED, reservation.getReference(),
+                    reservation.getEventTitle(), reservation.getCustomerEmail(), reservation.getQuantity(),
+                    reservation.getTotalPrice(), reservation.getPaymentDeadline(), null, now));
         }
-        if (!reservation.getEventStartsAt().isAfter(LocalDateTime.now(clock))) {
-            throw new BookingConflictException("L'événement a déjà eu lieu : la réservation ne peut plus être annulée.");
-        }
-        inventories.findForUpdate(reservation.getEventId())
-                .ifPresent(inventory -> inventory.release(reservation.getQuantity()));
-        reservation.cancel(LocalDateTime.now(clock));
         return ReservationDto.from(reservation);
     }
 
+    /** Annulation par le client : places remises en vente, le paiement est annulé ou remboursé. */
+    @Transactional
+    public ReservationDto cancel(String reference) {
+        Reservation reservation = reservations.lockByReference(normalize(reference))
+                .orElseThrow(() -> notFound(reference));
+        if (!reservation.isActive()) {
+            throw new BookingConflictException("Cette réservation est déjà annulée.");
+        }
+        if (!reservation.getEventStartsAt().isAfter(now())) {
+            throw new BookingConflictException("L'événement a déjà eu lieu : la réservation ne peut plus être annulée.");
+        }
+        close(reservation, ReservationStatus.CANCELLED, "Annulée par le client");
+        return ReservationDto.from(reservation);
+    }
+
+    // ------------------------------------------------------------------ événements de paiement
+
+    @Transactional
+    public void onPaymentSucceeded(String reference) {
+        reservations.lockByReference(reference).ifPresent(reservation -> {
+            if (reservation.getStatus() == ReservationStatus.PENDING_PAYMENT) {
+                reservation.confirm();
+                log.info("Réservation {} confirmée (payée)", reference);
+            } else {
+                // Annulée/expirée entre-temps : le service paiement rembourse à réception
+                // de notre RESERVATION_CANCELLED.
+                log.warn("Paiement reçu pour {} au statut {}", reference, reservation.getStatus());
+            }
+        });
+    }
+
+    @Transactional
+    public void onPaymentFailed(String reference) {
+        reservations.lockByReference(reference)
+                .filter(r -> r.getStatus() == ReservationStatus.PENDING_PAYMENT)
+                .ifPresent(r -> {
+                    releaseSeats(r);
+                    r.expire(now());
+                    log.info("Réservation {} expirée (paiement échoué)", reference);
+                });
+    }
+
+    /** Appelé chaque minute par ExpirationJob. */
+    @Transactional
+    public int expireOverduePayments() {
+        List<Reservation> overdue = reservations.lockOverdue(now(), Limit.of(EXPIRATION_BATCH));
+        overdue.forEach(r -> close(r, ReservationStatus.EXPIRED, "Délai de paiement dépassé"));
+        if (!overdue.isEmpty()) {
+            log.info("{} réservation(s) expirée(s) faute de paiement", overdue.size());
+        }
+        return overdue.size();
+    }
+
+    // ------------------------------------------------------------------ lecture
+
     @Transactional(readOnly = true)
     public ReservationDto byReference(String reference) {
-        return ReservationDto.from(find(reference));
+        return reservations.findByReference(normalize(reference))
+                .map(ReservationDto::from)
+                .orElseThrow(() -> notFound(reference));
     }
 
     @Transactional(readOnly = true)
@@ -93,10 +159,32 @@ public class ReservationService {
                 });
     }
 
+    // ------------------------------------------------------------------ interne
+
+    /** Ferme une réservation active, libère ses places et prévient le service paiement. */
+    private void close(Reservation reservation, ReservationStatus status, String reason) {
+        releaseSeats(reservation);
+        if (status == ReservationStatus.EXPIRED) {
+            reservation.expire(now());
+        } else {
+            reservation.cancel(now());
+        }
+        if (reservation.getTotalPrice().signum() > 0) {
+            events.publishEvent(new ReservationEvent(ReservationEvent.CANCELLED, reservation.getReference(),
+                    reservation.getEventTitle(), reservation.getCustomerEmail(), reservation.getQuantity(),
+                    reservation.getTotalPrice(), null, reason, now()));
+        }
+    }
+
+    private void releaseSeats(Reservation reservation) {
+        inventories.findForUpdate(reservation.getEventId())
+                .ifPresent(inventory -> inventory.release(reservation.getQuantity()));
+    }
+
     private CatalogueEvent upcomingEvent(long eventId) {
         CatalogueEvent event = catalogue.findEvent(eventId)
                 .orElseThrow(() -> new NotFoundException("Événement introuvable : " + eventId));
-        if (!event.startsAt().isAfter(LocalDateTime.now(clock))) {
+        if (!event.startsAt().isAfter(now())) {
             throw new BookingConflictException("Cet événement est déjà passé.");
         }
         return event;
@@ -108,8 +196,15 @@ public class ReservationService {
                 .orElseThrow(() -> new IllegalStateException("Stock introuvable pour l'événement " + event.id()));
     }
 
-    private Reservation find(String reference) {
-        return reservations.findByReference(reference.trim().toUpperCase())
-                .orElseThrow(() -> new NotFoundException("Réservation introuvable : " + reference));
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock);
+    }
+
+    private static String normalize(String reference) {
+        return reference.trim().toUpperCase();
+    }
+
+    private static NotFoundException notFound(String reference) {
+        return new NotFoundException("Réservation introuvable : " + reference);
     }
 }

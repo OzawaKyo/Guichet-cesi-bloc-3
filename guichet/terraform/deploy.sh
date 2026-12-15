@@ -2,13 +2,13 @@
 # Déploie les services Guichet sur le cluster avec les images de ghcr.io.
 #
 # Usage : ./deploy.sh [tag] [service...]
-#   ./deploy.sh                    -> catalogue + reservation + front en 0.1.0
-#   ./deploy.sh 0.2.0              -> les 3 services en 0.2.0
-#   ./deploy.sh 0.2.0 front        -> seulement le front
+#   ./deploy.sh 0.3.0              -> kafka + les 4 services en 0.3.0
+#   ./deploy.sh 0.3.0 front        -> seulement le front
 #   AUTO_APPROVE=1 ./deploy.sh     -> sans confirmation de terraform
 #
-# Le token GitHub (scope read:packages) est demandé sans s'afficher,
-# sauf si TF_VAR_registry_token est déjà exporté.
+# Demandés sans s'afficher (sauf s'ils sont déjà exportés) :
+#   - TF_VAR_registry_token   token GitHub read:packages (vide si packages publics)
+#   - TF_VAR_stripe_secret_key clé Stripe de TEST (sk_test_...), pour le service payment
 
 # Lancé avec `sh` (dash sur Ubuntu) : on se relance avec bash.
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
@@ -20,7 +20,8 @@ set -euo pipefail
 TAG="${1:-0.1.0}"
 shift || true
 SERVICES=("$@")
-[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(catalogue reservation front)
+# Kafka d'abord (les services s'y connectent), le front en dernier.
+[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(kafka catalogue reservation payment front)
 
 OWNER="ozawakyo"
 REGISTRY="ghcr.io"
@@ -39,6 +40,19 @@ else
   # Variable absente = null côté Terraform : pas de secret de registre.
   unset TF_VAR_registry_token
   echo "(pas de token : images publiques attendues)"
+fi
+
+# --- Clé Stripe (service payment) -----------------------------------------
+if [[ " ${SERVICES[*]} " == *" payment "* ]]; then
+  if [[ -z "${TF_VAR_stripe_secret_key:-}" ]]; then
+    read -rsp "Clé secrète Stripe de TEST (sk_test_...) : " TF_VAR_stripe_secret_key
+    echo
+  fi
+  case "${TF_VAR_stripe_secret_key}" in
+    sk_test_*|rk_test_*) export TF_VAR_stripe_secret_key ;;
+    sk_live_*|rk_live_*) echo "Clé Stripe LIVE refusée : utilisez une clé de test." >&2; exit 1 ;;
+    *) echo "Clé Stripe invalide (attendu : sk_test_...)." >&2; exit 1 ;;
+  esac
 fi
 
 # --- Vérifie que chaque image existe sur ghcr.io avant de déployer --------
@@ -68,6 +82,7 @@ echo "==> Vérification des images"
 ok=1
 for svc in "${SERVICES[@]}"; do
   [[ -d "${HERE}/${svc}" ]] || { echo "  ✗ service inconnu : ${svc}" >&2; ok=0; continue; }
+  [[ "${svc}" == "kafka" ]] && continue   # image officielle apache/kafka
   check_image "${svc}" || ok=0
 done
 [[ ${ok} -eq 1 ]] || exit 1
@@ -80,8 +95,12 @@ for svc in "${SERVICES[@]}"; do
   echo
   echo "==> Déploiement de ${svc} (${TAG})"
   terraform -chdir="${HERE}/${svc}" init -input=false >/dev/null
-  terraform -chdir="${HERE}/${svc}" apply "${APPLY_ARGS[@]}" \
-    -var "image=${REGISTRY}/${OWNER}/guichet-${svc}:${TAG}"
+  if [[ "${svc}" == "kafka" ]]; then
+    terraform -chdir="${HERE}/${svc}" apply "${APPLY_ARGS[@]}"
+  else
+    terraform -chdir="${HERE}/${svc}" apply "${APPLY_ARGS[@]}" \
+      -var "image=${REGISTRY}/${OWNER}/guichet-${svc}:${TAG}"
+  fi
 done
 
 # --- État final -------------------------------------------------------------

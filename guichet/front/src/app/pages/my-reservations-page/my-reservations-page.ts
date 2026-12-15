@@ -4,6 +4,7 @@ import { FormField, email, form, required, submit } from '@angular/forms/signals
 import { RouterLink } from '@angular/router';
 
 import { ReservationApi } from '../../core/reservation-api';
+import { STATUS_LABELS } from '../../core/reservation.models';
 
 @Component({
   imports: [FormField, RouterLink, DatePipe, CurrencyPipe],
@@ -23,6 +24,7 @@ export class MyReservationsPage {
   /** E-mail validé : déclenche la recherche. */
   private readonly searchedEmail = signal<string | undefined>(undefined);
   protected readonly reservations = this.api.byEmail(this.searchedEmail);
+  protected readonly labels = STATUS_LABELS;
 
   protected async search(event: SubmitEvent): Promise<void> {
     event.preventDefault();

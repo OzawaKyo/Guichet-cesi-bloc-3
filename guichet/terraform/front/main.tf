@@ -15,6 +15,7 @@ locals {
     dns_ip          = data.kubernetes_service_v1.kube_dns.spec[0].cluster_ip
     catalogue_url   = var.catalogue_url
     reservation_url = var.reservation_url
+    payment_url     = var.payment_url
   })
 }
 

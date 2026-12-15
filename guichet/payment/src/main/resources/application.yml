@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: payment
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5438/payment}
+    username: ${DB_USER:guichet}
+    password: ${DB_PASSWORD:guichet}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: payment
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+
+server:
+  port: ${PORT:8083}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+payment:
+  currency: eur
+  # Adresse publique du front : Stripe y renvoie le client après le paiement.
+  front-url: ${FRONT_URL:http://localhost:4200}
+  stripe:
+    # Clé secrète Stripe (mode test : sk_test_...). Vide = paiement désactivé (503).
+    secret-key: ${STRIPE_SECRET_KEY:}
+    # Secret de signature des webhooks (whsec_...), optionnel : sans lui le
+    # paiement est confirmé au retour du client sur le front.
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}

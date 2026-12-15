@@ -26,6 +26,30 @@
   border-color: var(--glass-highlight);
 }
 
+.pay {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem;
+  border-color: var(--glass-highlight);
+
+  h2 {
+    font-size: 1.3rem;
+    margin-bottom: 0.4rem;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .btn {
+    justify-self: start;
+  }
+
+  .secure {
+    font-size: 0.85rem;
+  }
+}
+
 .ticket {
   overflow: hidden;
 

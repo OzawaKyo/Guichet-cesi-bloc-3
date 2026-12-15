@@ -32,7 +32,7 @@
       <ul class="list">
         @for (r of list; track r.reference) {
           <li>
-            <a class="item glass" [class.cancelled]="r.status === 'CANCELLED'" [routerLink]="['/reservations', r.reference]">
+            <a class="item glass" [class.cancelled]="r.status === 'CANCELLED' || r.status === 'EXPIRED'" [routerLink]="['/reservations', r.reference]">
               <span class="date">
                 <span class="day">{{ r.eventStartsAt | date: 'd' }}</span>
                 <span class="month">{{ r.eventStartsAt | date: 'MMM' }}</span>
@@ -42,7 +42,7 @@
                 <span class="muted">{{ r.venueName }}, {{ r.venueCity }} · {{ r.quantity }} billet{{ r.quantity > 1 ? 's' : '' }}</span>
               </span>
               <span class="side">
-                <span class="chip">{{ r.status === 'CONFIRMED' ? 'Confirmée' : 'Annulée' }}</span>
+                <span class="chip">{{ labels[r.status] }}</span>
                 <span class="price">{{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</span>
               </span>
             </a>

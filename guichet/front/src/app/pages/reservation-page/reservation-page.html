@@ -8,13 +8,30 @@
   </div>
 } @else if (reservation.hasValue()) {
   @let r = reservation.value();
-  @if (justBooked() && r.status === 'CONFIRMED') {
+  @if (r.status === 'PENDING_PAYMENT') {
+    <section class="pay glass" aria-labelledby="pay-title">
+      <div>
+        <h2 id="pay-title">{{ paymentAbandoned() ? 'Paiement non finalisé' : justBooked() ? 'Places bloquées' : 'Paiement en attente' }}</h2>
+        <p class="muted">
+          Vos {{ r.quantity }} place{{ r.quantity > 1 ? 's sont réservées' : ' est réservée' }} jusqu'à
+          <strong>{{ r.paymentDeadline | date: 'HH:mm' }}</strong>. Passé ce délai, elles seront remises en vente.
+        </p>
+      </div>
+      <button type="button" class="btn btn-primary" [disabled]="redirecting()" (click)="pay(r.reference)">
+        {{ redirecting() ? 'Redirection vers Stripe…' : 'Payer ' + (r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2') }}
+      </button>
+      @if (payError(); as message) {
+        <p class="field-error" role="alert">{{ message }}</p>
+      }
+      <p class="secure muted">Paiement sécurisé par Stripe. Vos données bancaires ne transitent pas par Guichet.</p>
+    </section>
+  } @else if (justBooked() && r.status === 'CONFIRMED') {
     <p class="banner glass" role="status">Réservation confirmée. Conservez votre référence.</p>
   }
 
-  <article class="ticket glass" [class.cancelled]="r.status === 'CANCELLED'">
+  <article class="ticket glass" [class.cancelled]="r.status === 'CANCELLED' || r.status === 'EXPIRED'">
     <header class="ticket-head">
-      <span class="chip">{{ r.status === 'CONFIRMED' ? 'Confirmée' : 'Annulée' }}</span>
+      <span class="chip">{{ labels[r.status] }}</span>
       <h1>{{ r.eventTitle }}</h1>
       <p class="muted">
         <time [attr.datetime]="r.eventStartsAt">{{ r.eventStartsAt | date: "EEEE d MMMM y 'à' HH:mm" }}</time>
@@ -46,18 +63,22 @@
 
   <section class="actions glass" aria-label="Gérer la réservation">
     <a class="btn" [routerLink]="['/evenements', r.eventId]">Voir l'événement</a>
-    @if (r.status === 'CONFIRMED') {
+    @if (r.status === 'CONFIRMED' || r.status === 'PENDING_PAYMENT') {
       @if (!confirmingCancel()) {
         <button type="button" class="btn btn-danger" (click)="confirmingCancel.set(true)">Annuler la réservation</button>
       } @else {
-        <p>Annuler la réservation {{ r.reference }} ? Les places seront remises en vente.</p>
+        <p>
+          Annuler la réservation {{ r.reference }} ? Les places seront remises en vente{{ r.status === 'CONFIRMED' ? ' et le paiement remboursé' : '' }}.
+        </p>
         <button type="button" class="btn btn-danger" [disabled]="cancelling()" (click)="cancel(r.reference)">
           {{ cancelling() ? 'Annulation…' : 'Oui, annuler' }}
         </button>
         <button type="button" class="btn" (click)="confirmingCancel.set(false)">Garder ma réservation</button>
       }
     } @else if (r.cancelledAt) {
-      <p class="muted">Annulée le {{ r.cancelledAt | date: "d MMMM y 'à' HH:mm" }}.</p>
+      <p class="muted">
+        {{ r.status === 'EXPIRED' ? 'Expirée' : 'Annulée' }} le {{ r.cancelledAt | date: "d MMMM y 'à' HH:mm" }}.
+      </p>
     }
     @if (cancelError(); as message) {
       <p class="field-error" role="alert">{{ message }}</p>

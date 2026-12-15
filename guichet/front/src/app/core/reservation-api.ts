@@ -35,6 +35,11 @@ export class ReservationApi {
     });
   }
 
+  /** Lecture ponctuelle (hors signal), ex. pour attendre une confirmation. */
+  fetch(reference: string): Observable<Reservation> {
+    return this.http.get<Reservation>(`${API}/${encodeURIComponent(reference)}`);
+  }
+
   book(payload: ReservationPayload): Observable<Reservation> {
     return this.http.post<Reservation>(API, payload);
   }

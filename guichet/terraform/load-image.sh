@@ -2,11 +2,11 @@
 # Construit l'image Docker d'un service et l'importe dans containerd sur les
 # workers du cluster (pas de registre d'images : l'image est copiée par SSH).
 #
-# Usage : ./load-image.sh <catalogue|reservation|front> [tag]
+# Usage : ./load-image.sh <catalogue|reservation|payment|front> [tag]
 #   ex. : ./load-image.sh catalogue 0.1.0
 set -euo pipefail
 
-SERVICE="${1:?Usage: $0 <catalogue|reservation|front> [tag]}"
+SERVICE="${1:?Usage: $0 <catalogue|reservation|payment|front> [tag]}"
 TAG="${2:-0.1.0}"
 IMAGE="guichet/${SERVICE}:${TAG}"
 

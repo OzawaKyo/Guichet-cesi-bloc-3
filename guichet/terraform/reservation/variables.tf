@@ -74,6 +74,12 @@ variable "catalogue_url" {
   default     = "http://catalogue.guichet-catalogue.svc.cluster.local:8081"
 }
 
+variable "kafka_bootstrap_servers" {
+  description = "Adresse Kafka (sortie bootstrap_servers du projet terraform/kafka)"
+  type        = string
+  default     = "kafka.guichet-kafka.svc.cluster.local:9092"
+}
+
 variable "cors_allowed_origins" {
   description = "Origines autorisées en CORS (le front passe par son proxy nginx, donc même origine)"
   type        = string

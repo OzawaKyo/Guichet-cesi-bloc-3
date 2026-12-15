@@ -17,11 +17,13 @@ public record ReservationDto(
         BigDecimal totalPrice,
         ReservationStatus status,
         LocalDateTime createdAt,
-        LocalDateTime cancelledAt) {
+        LocalDateTime cancelledAt,
+        LocalDateTime paymentDeadline) {
 
     public static ReservationDto from(Reservation r) {
         return new ReservationDto(r.getReference(), r.getEventId(), r.getEventTitle(), r.getEventStartsAt(),
                 r.getVenueName(), r.getVenueCity(), r.getCustomerName(), r.getCustomerEmail(), r.getQuantity(),
-                r.getUnitPrice(), r.getTotalPrice(), r.getStatus(), r.getCreatedAt(), r.getCancelledAt());
+                r.getUnitPrice(), r.getTotalPrice(), r.getStatus(), r.getCreatedAt(), r.getCancelledAt(),
+                r.getPaymentDeadline());
     }
 }
