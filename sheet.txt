@@ -47,5 +47,5 @@ vagrant ssh master1 -c "kubectl get pods -A -l app.kubernetes.io/part-of=guichet
 # Publier une version : la GitHub Action construit et pousse les 2 images
 git tag v0.2.0 && git push origin v0.2.0      # -> ghcr.io/ozawakyo/guichet-*:0.2.0
 # Déployer (token GitHub classic, scope read:packages)
-export TF_VAR_registry_token=ghp_xxx
+./deploy.sh 0.2.0        # demande le token, vérifie les images, puis terraform apply
 terraform apply -var image=ghcr.io/ozawakyo/guichet-front:0.2.0

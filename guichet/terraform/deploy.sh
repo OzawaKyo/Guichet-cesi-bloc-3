@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Déploie les services Guichet sur le cluster avec les images de ghcr.io.
+#
+# Usage : ./deploy.sh [tag] [service...]
+#   ./deploy.sh                    -> catalogue + front en 0.1.0
+#   ./deploy.sh 0.2.0              -> catalogue + front en 0.2.0
+#   ./deploy.sh 0.2.0 front        -> seulement le front
+#   AUTO_APPROVE=1 ./deploy.sh     -> sans confirmation de terraform
+#
+# Le token GitHub (scope read:packages) est demandé sans s'afficher,
+# sauf si TF_VAR_registry_token est déjà exporté.
+
+# Lancé avec `sh` (dash sur Ubuntu) : on se relance avec bash.
+if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
+# Root changerait de kubeconfig, d'état Terraform et de VM Vagrant.
+if [ "$(id -u)" -eq 0 ]; then echo "Ne pas lancer avec sudo." >&2; exit 1; fi
+
+set -euo pipefail
+
+TAG="${1:-0.1.0}"
+shift || true
+SERVICES=("$@")
+[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(catalogue front)
+
+OWNER="ozawakyo"
+REGISTRY="ghcr.io"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+VAGRANT_DIR="${HERE}/../.."
+
+# --- Token -----------------------------------------------------------------
+if [[ -z "${TF_VAR_registry_token:-}" ]]; then
+  read -rsp "Token GitHub (read:packages) : " TF_VAR_registry_token
+  echo
+fi
+export TF_VAR_registry_token
+[[ -n "${TF_VAR_registry_token}" ]] || { echo "Token vide, abandon." >&2; exit 1; }
+
+# --- Vérifie que chaque image existe sur ghcr.io avant de déployer --------
+check_image() {
+  local repo="${OWNER}/guichet-$1" bearer code
+  # Identifiants passés via stdin (--config -) pour ne pas apparaître dans `ps`.
+  bearer=$(printf 'user = "%s:%s"\n' "${OWNER}" "${TF_VAR_registry_token}" \
+    | curl -fsS --config - "https://${REGISTRY}/token?scope=repository:${repo}:pull" \
+    | sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || true
+  if [[ -z "${bearer}" ]]; then
+    echo "  ✗ ${repo} : accès refusé (token invalide, sans read:packages, ou package inexistant)" >&2
+    return 1
+  fi
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${bearer}" \
+    -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json" \
+    "https://${REGISTRY}/v2/${repo}/manifests/${TAG}")
+  if [[ "${code}" != "200" ]]; then
+    echo "  ✗ ${REGISTRY}/${repo}:${TAG} introuvable (HTTP ${code}). La GitHub Action a-t-elle tourné pour le tag v${TAG} ?" >&2
+    return 1
+  fi
+  echo "  ✓ ${REGISTRY}/${repo}:${TAG}"
+}
+
+echo "==> Vérification des images"
+ok=1
+for svc in "${SERVICES[@]}"; do
+  [[ -d "${HERE}/${svc}" ]] || { echo "  ✗ service inconnu : ${svc}" >&2; ok=0; continue; }
+  check_image "${svc}" || ok=0
+done
+[[ ${ok} -eq 1 ]] || exit 1
+
+# --- Déploiement, un projet Terraform à la fois ----------------------------
+APPLY_ARGS=(-input=false)
+[[ "${AUTO_APPROVE:-0}" == "1" ]] && APPLY_ARGS+=(-auto-approve)
+
+for svc in "${SERVICES[@]}"; do
+  echo
+  echo "==> Déploiement de ${svc} (${TAG})"
+  terraform -chdir="${HERE}/${svc}" init -input=false >/dev/null
+  terraform -chdir="${HERE}/${svc}" apply "${APPLY_ARGS[@]}" \
+    -var "image=${REGISTRY}/${OWNER}/guichet-${svc}:${TAG}"
+done
+
+# --- État final -------------------------------------------------------------
+echo
+echo "==> Pods Guichet"
+(cd "${VAGRANT_DIR}" && vagrant ssh master1 -c \
+  "kubectl get pods -A -l app.kubernetes.io/part-of=guichet -o wide" 2>/dev/null) || true
+
+echo
+echo "Front : http://172.16.119.11:30080    API : http://172.16.119.11:30081/api/events"
