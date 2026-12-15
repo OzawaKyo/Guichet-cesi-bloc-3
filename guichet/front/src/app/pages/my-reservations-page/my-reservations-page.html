@@ -1,0 +1,54 @@
+<section class="intro">
+  <h1>Mes réservations</h1>
+  <p class="lead">Retrouvez vos billets avec l'adresse e-mail utilisée lors de la réservation.</p>
+</section>
+
+<form class="search glass" novalidate (submit)="search($event)">
+  <div class="field">
+    <label for="email">E-mail</label>
+    <input id="email" class="input" type="email" autocomplete="email" spellcheck="false" [formField]="searchForm.email" [attr.aria-invalid]="searchForm.email().touched() && searchForm.email().invalid()" aria-describedby="email-error" />
+    <p id="email-error" class="field-error">
+      @if (searchForm.email().touched()) {
+        {{ searchForm.email().errors()[0]?.message }}
+      }
+    </p>
+  </div>
+  <button type="submit" class="btn btn-primary">Rechercher</button>
+</form>
+
+<section aria-live="polite" aria-label="Résultats">
+  @if (reservations.isLoading()) {
+    <p class="muted">Recherche…</p>
+  } @else if (reservations.error()) {
+    <p class="field-error" role="alert">Le service de réservation ne répond pas. Réessayez.</p>
+  } @else if (reservations.hasValue()) {
+    @let list = reservations.value();
+    @if (list.length === 0) {
+      <div class="empty glass">
+        <p>Aucune réservation pour cette adresse.</p>
+        <a class="btn" routerLink="/">Parcourir le catalogue</a>
+      </div>
+    } @else {
+      <ul class="list">
+        @for (r of list; track r.reference) {
+          <li>
+            <a class="item glass" [class.cancelled]="r.status === 'CANCELLED'" [routerLink]="['/reservations', r.reference]">
+              <span class="date">
+                <span class="day">{{ r.eventStartsAt | date: 'd' }}</span>
+                <span class="month">{{ r.eventStartsAt | date: 'MMM' }}</span>
+              </span>
+              <span class="main">
+                <strong>{{ r.eventTitle }}</strong>
+                <span class="muted">{{ r.venueName }}, {{ r.venueCity }} · {{ r.quantity }} billet{{ r.quantity > 1 ? 's' : '' }}</span>
+              </span>
+              <span class="side">
+                <span class="chip">{{ r.status === 'CONFIRMED' ? 'Confirmée' : 'Annulée' }}</span>
+                <span class="price">{{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</span>
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  }
+</section>

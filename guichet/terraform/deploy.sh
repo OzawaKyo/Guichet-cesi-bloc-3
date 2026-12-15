@@ -2,8 +2,8 @@
 # Déploie les services Guichet sur le cluster avec les images de ghcr.io.
 #
 # Usage : ./deploy.sh [tag] [service...]
-#   ./deploy.sh                    -> catalogue + front en 0.1.0
-#   ./deploy.sh 0.2.0              -> catalogue + front en 0.2.0
+#   ./deploy.sh                    -> catalogue + reservation + front en 0.1.0
+#   ./deploy.sh 0.2.0              -> les 3 services en 0.2.0
 #   ./deploy.sh 0.2.0 front        -> seulement le front
 #   AUTO_APPROVE=1 ./deploy.sh     -> sans confirmation de terraform
 #
@@ -20,7 +20,7 @@ set -euo pipefail
 TAG="${1:-0.1.0}"
 shift || true
 SERVICES=("$@")
-[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(catalogue front)
+[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(catalogue reservation front)
 
 OWNER="ozawakyo"
 REGISTRY="ghcr.io"
@@ -28,22 +28,30 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 VAGRANT_DIR="${HERE}/../.."
 
 # --- Token -----------------------------------------------------------------
+# Packages publics : laisser vide. Packages privés : token avec read:packages.
 if [[ -z "${TF_VAR_registry_token:-}" ]]; then
-  read -rsp "Token GitHub (read:packages) : " TF_VAR_registry_token
+  read -rsp "Token GitHub (read:packages) — Entrée si les packages sont publics : " TF_VAR_registry_token
   echo
 fi
-export TF_VAR_registry_token
-[[ -n "${TF_VAR_registry_token}" ]] || { echo "Token vide, abandon." >&2; exit 1; }
+if [[ -n "${TF_VAR_registry_token}" ]]; then
+  export TF_VAR_registry_token
+else
+  # Variable absente = null côté Terraform : pas de secret de registre.
+  unset TF_VAR_registry_token
+  echo "(pas de token : images publiques attendues)"
+fi
 
 # --- Vérifie que chaque image existe sur ghcr.io avant de déployer --------
 check_image() {
   local repo="${OWNER}/guichet-$1" bearer code
-  # Identifiants passés via stdin (--config -) pour ne pas apparaître dans `ps`.
-  bearer=$(printf 'user = "%s:%s"\n' "${OWNER}" "${TF_VAR_registry_token}" \
+  # Jeton de lecture ghcr.io : anonyme pour un package public, sinon avec le
+  # token (passé via stdin --config - pour ne pas apparaître dans `ps`).
+  bearer=$( { [[ -n "${TF_VAR_registry_token:-}" ]] \
+      && printf 'user = "%s:%s"\n' "${OWNER}" "${TF_VAR_registry_token}"; } \
     | curl -fsS --config - "https://${REGISTRY}/token?scope=repository:${repo}:pull" \
     | sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || true
   if [[ -z "${bearer}" ]]; then
-    echo "  ✗ ${repo} : accès refusé (token invalide, sans read:packages, ou package inexistant)" >&2
+    echo "  ✗ ${repo} : accès refusé (package privé sans token valide, ou package inexistant)" >&2
     return 1
   fi
   code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${bearer}" \
@@ -83,4 +91,4 @@ echo "==> Pods Guichet"
   "kubectl get pods -A -l app.kubernetes.io/part-of=guichet -o wide" 2>/dev/null) || true
 
 echo
-echo "Front : http://172.16.119.11:30080    API : http://172.16.119.11:30081/api/events"
+echo "Front : http://172.16.119.11:30080"

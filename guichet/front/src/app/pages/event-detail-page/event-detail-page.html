@@ -50,8 +50,9 @@
       <div class="price-box">
         <span class="muted">À partir de</span>
         <strong>{{ e.priceFrom | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
-        <button type="button" class="btn btn-primary" disabled>Billetterie bientôt disponible</button>
       </div>
+
+      <g-booking-panel [eventId]="e.id" [unitPrice]="e.priceFrom" [past]="isPast(e.startsAt)" />
     </section>
 
     @if (e.description) {

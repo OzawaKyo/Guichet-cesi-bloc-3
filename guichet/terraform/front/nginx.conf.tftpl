@@ -10,6 +10,16 @@ server {
         return 200 "ok\n";
     }
 
+    # API du service réservation (préfixe plus long : prioritaire sur /api/).
+    location /api/reservations {
+        resolver ${dns_ip} valid=10s ipv6=off;
+        set $reservation ${reservation_url};
+        proxy_pass $reservation;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     # API du catalogue. L'URL passe par une variable + resolver : le nom n'est
     # résolu qu'à la requête, donc nginx démarre même si le catalogue n'est pas
     # (encore) déployé (il renverra alors 502 sur /api/).

@@ -21,5 +21,16 @@ export const routes: Routes = [
     title: 'Guichet — Modifier un événement',
     loadComponent: () => import('./pages/event-form-page/event-form-page').then((m) => m.EventFormPage),
   },
+  {
+    path: 'reservations',
+    title: 'Guichet — Mes réservations',
+    loadComponent: () =>
+      import('./pages/my-reservations-page/my-reservations-page').then((m) => m.MyReservationsPage),
+  },
+  {
+    path: 'reservations/:reference',
+    title: 'Guichet — Réservation',
+    loadComponent: () => import('./pages/reservation-page/reservation-page').then((m) => m.ReservationPage),
+  },
   { path: '**', redirectTo: '' },
 ];

@@ -35,12 +35,13 @@ cd ~/Docs/cesi/dev/guichet/terraform
 ./load-image.sh catalogue 0.1.0   # (sans GitHub)
 ./load-image.sh front 0.1.0
 # 2. Déployer un service (indépendamment des autres)
-cd catalogue && terraform init && terraform apply
+cd catalogue   && terraform init && terraform apply
+cd ../reservation && terraform init && terraform apply
 cd ../front  && terraform init && terraform apply
 #    nouvelle version : terraform apply -var image=guichet/front:0.2.0
 # 3. Vérifier
 vagrant ssh master1 -c "kubectl get pods -A -l app.kubernetes.io/part-of=guichet"
-# Front : http://172.16.119.11:30080    API : http://172.16.119.11:30081/api/events
+# Front : http://172.16.119.11:30080   Catalogue : :30081/api/events   Réservation : :30082/api/reservations/availability/1
 # Supprimer un service : terraform destroy (dans son dossier)
 
 === GUICHET : images via GitHub Packages (ghcr.io) ===
@@ -49,3 +50,9 @@ git tag v0.2.0 && git push origin v0.2.0      # -> ghcr.io/ozawakyo/guichet-*:0.
 # Déployer (token GitHub classic, scope read:packages)
 ./deploy.sh 0.2.0        # demande le token, vérifie les images, puis terraform apply
 terraform apply -var image=ghcr.io/ozawakyo/guichet-front:0.2.0
+
+=== GUICHET : dev local (hors cluster) ===
+cd ~/Docs/cesi/dev/guichet && docker compose up -d        # bases : catalogue 5436, reservation 5437
+cd catalogue   && ./mvnw spring-boot:run                     # :8081
+cd reservation && ./mvnw spring-boot:run                     # :8082 (appelle le catalogue)
+cd front       && npx ng serve                               # :4200 (proxy /api/reservations -> 8082, /api -> 8081)

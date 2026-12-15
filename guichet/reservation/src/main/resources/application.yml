@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: reservation
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5437/reservation}
+    username: ${DB_USER:guichet}
+    password: ${DB_PASSWORD:guichet}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${PORT:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+reservation:
+  # Service catalogue, interrogé pour vérifier l'événement, son prix et la capacité de la salle.
+  catalogue:
+    base-url: ${CATALOGUE_URL:http://localhost:8081}
+    timeout: 3s
+  max-tickets-per-booking: 10
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}

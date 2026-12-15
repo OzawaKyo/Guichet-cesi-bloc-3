@@ -1,0 +1,70 @@
+<a class="back" routerLink="/reservations"><span aria-hidden="true">←</span> Mes réservations</a>
+
+@if (reservation.error()) {
+  <div class="state glass" role="alert">
+    <h1>Réservation introuvable</h1>
+    <p>Vérifiez la référence, par exemple « G-7KQ2M9XH ».</p>
+    <a class="btn" routerLink="/reservations">Rechercher mes réservations</a>
+  </div>
+} @else if (reservation.hasValue()) {
+  @let r = reservation.value();
+  @if (justBooked() && r.status === 'CONFIRMED') {
+    <p class="banner glass" role="status">Réservation confirmée. Conservez votre référence.</p>
+  }
+
+  <article class="ticket glass" [class.cancelled]="r.status === 'CANCELLED'">
+    <header class="ticket-head">
+      <span class="chip">{{ r.status === 'CONFIRMED' ? 'Confirmée' : 'Annulée' }}</span>
+      <h1>{{ r.eventTitle }}</h1>
+      <p class="muted">
+        <time [attr.datetime]="r.eventStartsAt">{{ r.eventStartsAt | date: "EEEE d MMMM y 'à' HH:mm" }}</time>
+        · {{ r.venueName }}, {{ r.venueCity }}
+      </p>
+    </header>
+
+    <div class="perforation" aria-hidden="true"></div>
+
+    <dl class="ticket-body">
+      <div>
+        <dt>Référence</dt>
+        <dd class="reference">{{ r.reference }}</dd>
+      </div>
+      <div>
+        <dt>Au nom de</dt>
+        <dd>{{ r.customerName }}</dd>
+      </div>
+      <div>
+        <dt>Billets</dt>
+        <dd>{{ r.quantity }} × {{ r.unitPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</dd>
+      </div>
+      <div>
+        <dt>Total</dt>
+        <dd class="total">{{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</dd>
+      </div>
+    </dl>
+  </article>
+
+  <section class="actions glass" aria-label="Gérer la réservation">
+    <a class="btn" [routerLink]="['/evenements', r.eventId]">Voir l'événement</a>
+    @if (r.status === 'CONFIRMED') {
+      @if (!confirmingCancel()) {
+        <button type="button" class="btn btn-danger" (click)="confirmingCancel.set(true)">Annuler la réservation</button>
+      } @else {
+        <p>Annuler la réservation {{ r.reference }} ? Les places seront remises en vente.</p>
+        <button type="button" class="btn btn-danger" [disabled]="cancelling()" (click)="cancel(r.reference)">
+          {{ cancelling() ? 'Annulation…' : 'Oui, annuler' }}
+        </button>
+        <button type="button" class="btn" (click)="confirmingCancel.set(false)">Garder ma réservation</button>
+      }
+    } @else if (r.cancelledAt) {
+      <p class="muted">Annulée le {{ r.cancelledAt | date: "d MMMM y 'à' HH:mm" }}.</p>
+    }
+    @if (cancelError(); as message) {
+      <p class="field-error" role="alert">{{ message }}</p>
+    }
+  </section>
+} @else {
+  <div class="loading glass" aria-busy="true">
+    <span class="visually-hidden">Chargement de la réservation…</span>
+  </div>
+}

@@ -1,0 +1,128 @@
+package fr.guichet.reservation.booking;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import fr.guichet.reservation.catalogue.CatalogueClient;
+import fr.guichet.reservation.catalogue.CatalogueEvent;
+import fr.guichet.reservation.common.BookingConflictException;
+import fr.guichet.reservation.common.NotFoundException;
+import fr.guichet.reservation.inventory.EventInventory;
+import fr.guichet.reservation.inventory.EventInventoryRepository;
+
+@ExtendWith(MockitoExtension.class)
+class ReservationServiceTest {
+
+    private static final LocalDateTime NOW = LocalDateTime.of(2027, 1, 1, 12, 0);
+
+    @Mock
+    private ReservationRepository reservations;
+    @Mock
+    private EventInventoryRepository inventories;
+    @Mock
+    private CatalogueClient catalogue;
+    @Mock
+    private ReferenceGenerator references;
+
+    private ReservationService service;
+
+    @BeforeEach
+    void setUp() {
+        Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneId.of("UTC"));
+        service = new ReservationService(reservations, inventories, catalogue, references, clock);
+    }
+
+    private static CatalogueEvent event(LocalDateTime startsAt) {
+        return new CatalogueEvent(7L, "Nova Echo", startsAt, new BigDecimal("39.50"),
+                new CatalogueEvent.Venue("Zénith Paris", "Paris", 100));
+    }
+
+    private static ReservationRequest request(int quantity) {
+        return new ReservationRequest(7L, " Alice Martin ", "Alice@Example.com", quantity);
+    }
+
+    @Test
+    void bookReservesSeatsAndComputesTotal() {
+        EventInventory inventory = new EventInventory(7L, 100);
+        when(catalogue.findEvent(7L)).thenReturn(Optional.of(event(NOW.plusDays(10))));
+        when(inventories.findForUpdate(7L)).thenReturn(Optional.of(inventory));
+        when(references.next()).thenReturn("G-ABCDEFGH");
+        when(reservations.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ReservationDto dto = service.book(request(3));
+
+        assertThat(dto.reference()).isEqualTo("G-ABCDEFGH");
+        assertThat(dto.totalPrice()).isEqualByComparingTo("118.50");
+        assertThat(dto.customerName()).isEqualTo("Alice Martin");
+        assertThat(dto.customerEmail()).isEqualTo("alice@example.com");
+        assertThat(dto.status()).isEqualTo(ReservationStatus.CONFIRMED);
+        assertThat(inventory.remaining()).isEqualTo(97);
+        verify(inventories).createIfAbsent(7L, 100);
+    }
+
+    @Test
+    void bookRefusesWhenNotEnoughSeats() {
+        EventInventory inventory = new EventInventory(7L, 100);
+        inventory.reserve(98);
+        when(catalogue.findEvent(7L)).thenReturn(Optional.of(event(NOW.plusDays(10))));
+        when(inventories.findForUpdate(7L)).thenReturn(Optional.of(inventory));
+
+        assertThatThrownBy(() -> service.book(request(3)))
+                .isInstanceOf(BookingConflictException.class)
+                .hasMessageContaining("2 place(s)")
+                .extracting(ex -> ((BookingConflictException) ex).getRemaining()).isEqualTo(2);
+        verify(reservations, never()).save(any());
+    }
+
+    @Test
+    void bookRefusesPastEvent() {
+        when(catalogue.findEvent(7L)).thenReturn(Optional.of(event(NOW.minusDays(1))));
+
+        assertThatThrownBy(() -> service.book(request(1)))
+                .isInstanceOf(BookingConflictException.class)
+                .hasMessageContaining("passé");
+    }
+
+    @Test
+    void bookRefusesUnknownEvent() {
+        when(catalogue.findEvent(7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.book(request(1))).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void cancelReleasesSeats() {
+        Reservation reservation = new Reservation("G-ABCDEFGH", 7L, "Nova Echo", NOW.plusDays(10), "Zénith Paris",
+                "Paris", "Alice", "alice@example.com", 2, new BigDecimal("39.50"), NOW.minusDays(1));
+        EventInventory inventory = new EventInventory(7L, 100);
+        inventory.reserve(2);
+        when(reservations.findByReference("G-ABCDEFGH")).thenReturn(Optional.of(reservation));
+        when(inventories.findForUpdate(7L)).thenReturn(Optional.of(inventory));
+
+        ReservationDto dto = service.cancel("g-abcdefgh");
+
+        assertThat(dto.status()).isEqualTo(ReservationStatus.CANCELLED);
+        assertThat(dto.cancelledAt()).isEqualTo(NOW);
+        assertThat(inventory.remaining()).isEqualTo(100);
+        assertThatThrownBy(() -> service.cancel("G-ABCDEFGH"))
+                .isInstanceOf(BookingConflictException.class)
+                .hasMessageContaining("déjà annulée");
+    }
+}

@@ -1,0 +1,60 @@
+<section class="booking" aria-labelledby="booking-title">
+  <h2 id="booking-title">Réserver</h2>
+
+  @if (past()) {
+    <p class="muted">Cet événement est passé, la billetterie est fermée.</p>
+  } @else if (availability.error()) {
+    <p class="field-error" role="alert">La billetterie est momentanément indisponible.</p>
+  } @else if (remaining() === 0) {
+    <p class="sold-out">Complet</p>
+  } @else {
+    @if (remaining() !== undefined) {
+      <p class="stock" aria-live="polite">
+        <strong>{{ remaining() | number }}</strong> place{{ remaining()! > 1 ? 's' : '' }} restante{{ remaining()! > 1 ? 's' : '' }}
+      </p>
+    }
+
+    <form class="form" novalidate (submit)="book($event)">
+      <div class="field">
+        <label for="customerName">Nom complet</label>
+        <input id="customerName" class="input" autocomplete="name" [formField]="bookingForm.customerName" [attr.aria-invalid]="bookingForm.customerName().touched() && bookingForm.customerName().invalid()" aria-describedby="customerName-error" />
+        <p id="customerName-error" class="field-error">
+          @if (bookingForm.customerName().touched()) {
+            {{ bookingForm.customerName().errors()[0]?.message }}
+          }
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="customerEmail">E-mail</label>
+        <input id="customerEmail" class="input" type="email" autocomplete="email" spellcheck="false" [formField]="bookingForm.customerEmail" [attr.aria-invalid]="bookingForm.customerEmail().touched() && bookingForm.customerEmail().invalid()" aria-describedby="customerEmail-error" />
+        <p id="customerEmail-error" class="field-error">
+          @if (bookingForm.customerEmail().touched()) {
+            {{ bookingForm.customerEmail().errors()[0]?.message }}
+          }
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="quantity">Billets (max {{ maxQuantity() }})</label>
+        <input id="quantity" class="input" type="number" inputmode="numeric" [formField]="bookingForm.quantity" [attr.aria-invalid]="bookingForm.quantity().invalid()" aria-describedby="quantity-error" />
+        <p id="quantity-error" class="field-error">
+          {{ bookingForm.quantity().errors()[0]?.message }}
+        </p>
+      </div>
+
+      <p class="total">
+        <span class="muted">Total</span>
+        <strong>{{ total() | currency: 'EUR' : 'symbol' : '1.2-2' }}</strong>
+      </p>
+
+      @if (serverError(); as message) {
+        <p class="field-error" role="alert">{{ message }}</p>
+      }
+
+      <button type="submit" class="btn btn-primary" [disabled]="bookingForm().submitting()">
+        {{ bookingForm().submitting() ? 'Réservation…' : 'Réserver' }}
+      </button>
+    </form>
+  }
+</section>

@@ -74,3 +74,9 @@ variable "catalogue_url" {
   type        = string
   default     = "http://catalogue.guichet-catalogue.svc.cluster.local:8081"
 }
+
+variable "reservation_url" {
+  description = "URL interne du service réservation, vers laquelle nginx relaie /api/reservations"
+  type        = string
+  default     = "http://reservation.guichet-reservation.svc.cluster.local:8082"
+}
