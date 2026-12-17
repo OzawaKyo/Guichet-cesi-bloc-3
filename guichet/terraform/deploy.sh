@@ -2,7 +2,8 @@
 # Déploie les services Guichet sur le cluster avec les images de ghcr.io.
 #
 # Usage : ./deploy.sh [tag] [service...]
-#   ./deploy.sh 0.3.0              -> kafka + les 4 services en 0.3.0
+#   ./deploy.sh 0.3.0              -> supervision + kafka + les 4 services en 0.3.0
+#   ./deploy.sh 0.3.0 supervision  -> seulement Prometheus
 #   ./deploy.sh 0.3.0 front        -> seulement le front
 #   AUTO_APPROVE=1 ./deploy.sh     -> sans confirmation de terraform
 #
@@ -21,7 +22,10 @@ TAG="${1:-0.1.0}"
 shift || true
 SERVICES=("$@")
 # Kafka d'abord (les services s'y connectent), le front en dernier.
-[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(kafka catalogue reservation payment front)
+[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(supervision kafka catalogue reservation payment front)
+
+# Projets d'infrastructure : images officielles, pas de tag Guichet.
+is_infra() { [[ "$1" == "kafka" || "$1" == "supervision" ]]; }
 
 OWNER="ozawakyo"
 REGISTRY="ghcr.io"
@@ -82,7 +86,7 @@ echo "==> Vérification des images"
 ok=1
 for svc in "${SERVICES[@]}"; do
   [[ -d "${HERE}/${svc}" ]] || { echo "  ✗ service inconnu : ${svc}" >&2; ok=0; continue; }
-  [[ "${svc}" == "kafka" ]] && continue   # image officielle apache/kafka
+  is_infra "${svc}" && continue   # images officielles (Kafka, Prometheus)
   check_image "${svc}" || ok=0
 done
 [[ ${ok} -eq 1 ]] || exit 1
@@ -95,7 +99,7 @@ for svc in "${SERVICES[@]}"; do
   echo
   echo "==> Déploiement de ${svc} (${TAG})"
   terraform -chdir="${HERE}/${svc}" init -input=false >/dev/null
-  if [[ "${svc}" == "kafka" ]]; then
+  if is_infra "${svc}"; then
     terraform -chdir="${HERE}/${svc}" apply "${APPLY_ARGS[@]}"
   else
     terraform -chdir="${HERE}/${svc}" apply "${APPLY_ARGS[@]}" \
@@ -110,4 +114,7 @@ echo "==> Pods Guichet"
   "kubectl get pods -A -l app.kubernetes.io/part-of=guichet -o wide" 2>/dev/null) || true
 
 echo
-echo "Front : http://172.16.119.11:30080"
+echo "Front      : http://172.16.119.11:30080"
+echo "Prometheus : http://172.16.119.10:30090"
+echo "Grafana    : http://172.16.119.10:30091  (admin / mot de passe :"
+echo "             terraform -chdir=${HERE}/supervision output -raw grafana_admin_password)"

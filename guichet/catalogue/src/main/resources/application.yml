@@ -22,7 +22,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  metrics:
+    tags:
+      # Étiquette « application » sur toutes les métriques (filtrage dans Prometheus).
+      application: ${spring.application.name}
 
 catalogue:
   cors:

@@ -66,3 +66,21 @@ cd front       && npx ng serve                               # :4200 (proxy /api
 cd ~/Docs/cesi/dev/guichet/terraform && ./deploy.sh 0.3.0
 # Voir les messages Kafka (cluster) :
 vagrant ssh master1 -c "kubectl -n guichet-kafka exec kafka-0 -- /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic guichet.payments --from-beginning --max-messages 5"
+
+=== Supervision (Prometheus) ===
+Namespace : supervision  (projet guichet/terraform/supervision)
+  - Prometheus sur master1 (données : /srv/supervision/prometheus, 7 jours)
+  - node-exporter sur chaque nœud (CPU, RAM, disque des VM)
+  - collecte : apiserver, kubelet, cAdvisor (conteneurs), pods annotés prometheus.io/scrape
+Déployer : cd guichet/terraform && ./deploy.sh 0.4.0 supervision catalogue reservation payment
+Interface : http://172.16.119.10:30090   (Status > Targets : tout doit être UP)
+Grafana   : http://172.16.119.10:30091   (utilisateur admin)
+  mot de passe : terraform -chdir=guichet/terraform/supervision output -raw grafana_admin_password
+  tableaux de bord (dossier Guichet) : « Guichet — Cluster » et « Guichet — Services »
+  ils sont générés par Terraform (grafana.tf) : modifier là, pas dans l'interface
+Métriques Spring : /actuator/prometheus  (micrometer-registry-prometheus)
+Requêtes utiles :
+  up
+  sum by (app) (rate(http_server_requests_seconds_count[5m]))
+  sum by (pod) (container_memory_working_set_bytes{namespace=~"guichet-.*", container!=""})
+  100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)

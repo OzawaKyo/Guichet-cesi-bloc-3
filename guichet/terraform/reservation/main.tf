@@ -1,4 +1,11 @@
 locals {
+  # Collecte des métriques par Prometheus (namespace supervision).
+  prometheus_annotations = {
+    "prometheus.io/scrape" = "true"
+    "prometheus.io/path"   = "/actuator/prometheus"
+    "prometheus.io/port"   = "8082"
+  }
+
   common_labels = {
     "app.kubernetes.io/part-of"    = "guichet"
     "app.kubernetes.io/managed-by" = "terraform"
@@ -201,7 +208,8 @@ resource "kubernetes_deployment_v1" "api" {
 
     template {
       metadata {
-        labels = merge(local.common_labels, local.api_labels)
+        labels      = merge(local.common_labels, local.api_labels)
+        annotations = local.prometheus_annotations
       }
 
       spec {
