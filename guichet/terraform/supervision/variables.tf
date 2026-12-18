@@ -110,20 +110,8 @@ variable "grafana_anonymous_role" {
 }
 
 # --- Objectifs de service (tableau « Guichet — SLO ») ---
-variable "slo_availability" {
-  description = "SLO : objectif interne de disponibilité, en % de requêtes sans erreur serveur"
-  type        = number
-  default     = 99.5
-
-  validation {
-    # Le SLO interne doit être plus exigeant que le SLA promis : marge avant pénalités.
-    condition     = var.slo_availability > var.sla_availability && var.slo_availability < 100
-    error_message = "Le SLO doit être strictement entre le SLA et 100 %."
-  }
-}
-
 variable "sla_availability" {
-  description = "SLA : disponibilité garantie aux clients, en % (moins exigeante que le SLO)"
+  description = "SLA : disponibilité garantie aux clients, en %, commune à tous les services (moins exigeante que les SLO)"
   type        = number
   default     = 99
 
@@ -133,21 +121,50 @@ variable "sla_availability" {
   }
 }
 
-variable "slo_latency_seconds" {
-  description = "Seuil de latence du SLO (doit correspondre à un palier publié par Spring : 0.1, 0.3, 0.5 ou 1.0)"
-  type        = string
-  default     = "0.5"
+variable "slo_services" {
+  description = <<-EOT
+    SLO interne par service :
+      availability    : % de requêtes (ou de sondes, de messages Kafka, de mails) sans erreur
+      latency_seconds : seuil de latence, palier publié par Spring (0.1, 0.3, 0.5 ou 1.0)
+      latency_target  : % de requêtes plus rapides que ce seuil
+  EOT
+  type = map(object({
+    availability    = number
+    latency_seconds = optional(string)
+    latency_target  = optional(number)
+  }))
+  default = {
+    # Site statique : doit être le plus disponible, tout passe par lui.
+    front = { availability = 99.9 }
+    # Lectures en base, très fréquentes : on vise rapide.
+    catalogue = { availability = 99.5, latency_seconds = "0.3", latency_target = 95 }
+    # Écriture + appel au catalogue + base + Kafka : seuil plus large.
+    reservation = { availability = 99.5, latency_seconds = "1.0", latency_target = 95 }
+    # Dépend de l'API Stripe (externe) pour ouvrir la page de paiement.
+    payment = { availability = 99.5, latency_seconds = "1.0", latency_target = 95 }
+    # Un message perdu = un client qui a payé sans billet confirmé.
+    kafka = { availability = 99.9 }
+    # Mail au client à chaque étape : un mail perdu se rattrape (le billet reste sur le site).
+    notification = { availability = 99.5 }
+  }
 
   validation {
-    condition     = contains(["0.1", "0.3", "0.5", "1.0"], var.slo_latency_seconds)
-    error_message = "Valeurs possibles : 0.1, 0.3, 0.5, 1.0 (paliers de management.metrics.distribution.slo)."
+    condition     = alltrue([for name in ["front", "catalogue", "reservation", "payment", "kafka", "notification"] : contains(keys(var.slo_services), name)])
+    error_message = "slo_services doit définir front, catalogue, reservation, payment, kafka et notification."
   }
-}
 
-variable "slo_latency_target" {
-  description = "SLO de latence : % de requêtes plus rapides que le seuil"
-  type        = number
-  default     = 95
+  validation {
+    # Le SLO interne doit être plus exigeant que le SLA promis : marge avant pénalités.
+    condition     = alltrue([for s in values(var.slo_services) : s.availability > var.sla_availability && s.availability < 100])
+    error_message = "Chaque SLO de disponibilité doit être strictement entre le SLA et 100 %."
+  }
+
+  validation {
+    condition = alltrue([
+      for s in values(var.slo_services) : s.latency_seconds == null || contains(["0.1", "0.3", "0.5", "1.0"], coalesce(s.latency_seconds, "0.5"))
+    ])
+    error_message = "latency_seconds : 0.1, 0.3, 0.5 ou 1.0 (paliers de management.metrics.distribution.slo)."
+  }
 }
 
 variable "slo_window_days" {

@@ -88,8 +88,9 @@ resource "kubernetes_secret_v1" "stripe" {
   }
 
   data = {
-    STRIPE_SECRET_KEY     = var.stripe_secret_key
-    STRIPE_WEBHOOK_SECRET = var.stripe_webhook_secret
+    STRIPE_SECRET_KEY      = var.stripe_secret_key
+    STRIPE_PUBLISHABLE_KEY = var.stripe_publishable_key
+    STRIPE_WEBHOOK_SECRET  = var.stripe_webhook_secret
   }
 }
 
@@ -233,7 +234,7 @@ resource "kubernetes_deployment_v1" "api" {
       metadata {
         labels = merge(local.common_labels, local.api_labels)
         annotations = merge(local.prometheus_annotations, {
-          "guichet/stripe-secret-sha" = nonsensitive(sha256("${var.stripe_secret_key}${var.stripe_webhook_secret}"))
+          "guichet/stripe-secret-sha" = nonsensitive(sha256("${var.stripe_secret_key}${var.stripe_publishable_key}${var.stripe_webhook_secret}"))
         })
       }
 

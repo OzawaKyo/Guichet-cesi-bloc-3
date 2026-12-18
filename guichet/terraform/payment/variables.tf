@@ -75,7 +75,7 @@ variable "kafka_bootstrap_servers" {
 }
 
 variable "front_url" {
-  description = "URL publique du front : Stripe y renvoie le client après paiement"
+  description = "URL publique du front : retour après un moyen de paiement à redirection"
   type        = string
   default     = "http://172.16.119.11:30080"
 }
@@ -85,6 +85,16 @@ variable "stripe_secret_key" {
   description = "Clé secrète Stripe (sk_test_... en mode test). À passer via TF_VAR_stripe_secret_key"
   type        = string
   sensitive   = true
+}
+
+variable "stripe_publishable_key" {
+  description = "Clé publique Stripe (pk_test_...) : le front l'utilise pour afficher le formulaire de paiement dans le site. À passer via TF_VAR_stripe_publishable_key"
+  type        = string
+
+  validation {
+    condition     = startswith(var.stripe_publishable_key, "pk_test_")
+    error_message = "Utilisez une clé publique de TEST Stripe (pk_test_...)."
+  }
 }
 
 variable "stripe_webhook_secret" {

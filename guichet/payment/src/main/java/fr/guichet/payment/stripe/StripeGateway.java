@@ -16,7 +16,7 @@ import com.stripe.param.checkout.SessionCreateParams;
 import fr.guichet.payment.common.PaymentProviderException;
 import fr.guichet.payment.payment.Payment;
 
-/** Implémentation Stripe Checkout (page de paiement hébergée par Stripe). */
+/** Implémentation Stripe Checkout, en mode intégré au site (embedded). */
 @Component
 public class StripeGateway implements PaymentGateway {
 
@@ -30,16 +30,28 @@ public class StripeGateway implements PaymentGateway {
     }
 
     @Override
-    public CheckoutSession createCheckout(Payment payment, String successUrl, String cancelUrl, Instant expiresAt) {
+    public CheckoutSession createCheckout(Payment payment, String returnUrl, Instant expiresAt) {
         SessionCreateParams params = SessionCreateParams.builder()
                 .setMode(SessionCreateParams.Mode.PAYMENT)
+                // Formulaire Stripe affiché dans une iframe du site, sans changer de page.
+                .setUiMode(SessionCreateParams.UiMode.EMBEDDED_PAGE)
+                // Carte, Apple Pay, Google Pay… restent dans le site ; seuls les moyens
+                // de paiement à redirection (virement bancaire…) passent par returnUrl.
+                .setRedirectOnCompletion(SessionCreateParams.RedirectOnCompletion.IF_REQUIRED)
+                .setReturnUrl(returnUrl)
                 .setClientReferenceId(payment.getReservationReference())
                 .putMetadata("reservation_reference", payment.getReservationReference())
                 .setCustomerEmail(payment.getCustomerEmail())
                 .setLocale(SessionCreateParams.Locale.FR)
-                .setSuccessUrl(successUrl)
-                .setCancelUrl(cancelUrl)
                 .setExpiresAt(expiresAt.getEpochSecond())
+                // Aux couleurs du site (noir et blanc).
+                .setBrandingSettings(SessionCreateParams.BrandingSettings.builder()
+                        .setDisplayName("Guichet")
+                        .setBackgroundColor("#0f0f0f")
+                        .setButtonColor("#f4f3f0")
+                        .setBorderStyle(SessionCreateParams.BrandingSettings.BorderStyle.ROUNDED)
+                        .setFontFamily(SessionCreateParams.BrandingSettings.FontFamily.INTER)
+                        .build())
                 .addLineItem(SessionCreateParams.LineItem.builder()
                         .setQuantity(1L)
                         .setPriceData(SessionCreateParams.LineItem.PriceData.builder()
@@ -53,11 +65,11 @@ public class StripeGateway implements PaymentGateway {
                 .build();
         // Clé d'idempotence : un double clic ne crée pas deux sessions identiques.
         RequestOptions options = RequestOptions.builder()
-                .setIdempotencyKey("checkout-" + payment.getReservationReference() + "-" + expiresAt.getEpochSecond())
+                .setIdempotencyKey("embedded-" + payment.getReservationReference() + "-" + expiresAt.getEpochSecond())
                 .build();
         try {
             Session session = stripe().v1().checkout().sessions().create(params, options);
-            return new CheckoutSession(session.getId(), session.getUrl());
+            return new CheckoutSession(session.getId(), session.getClientSecret());
         } catch (StripeException ex) {
             throw new PaymentProviderException("création de session : " + ex.getMessage(), ex);
         }
@@ -68,7 +80,7 @@ public class StripeGateway implements PaymentGateway {
         try {
             Session s = stripe().v1().checkout().sessions().retrieve(sessionId);
             return new SessionState(s.getId(), s.getClientReferenceId(), s.getStatus(), s.getPaymentStatus(),
-                    s.getPaymentIntent(), s.getUrl());
+                    s.getPaymentIntent(), s.getClientSecret());
         } catch (StripeException ex) {
             throw new PaymentProviderException("lecture de session : " + ex.getMessage(), ex);
         }

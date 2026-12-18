@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: notification
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification
+      # Nouveau groupe : on ne renvoie pas les mails des réservations passées.
+      auto-offset-reset: latest
+  mail:
+    # Par défaut Mailpit (SMTP de test : les mails sont capturés, rien ne sort).
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:false}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+server:
+  port: ${PORT:8084}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  health:
+    # La readiness ne dépend pas du SMTP : un serveur mail en panne ne doit pas
+    # retirer le pod. Les échecs d'envoi sont mesurés par notification_emails_total.
+    mail:
+      enabled: false
+  metrics:
+    tags:
+      # Étiquette « application » sur toutes les métriques (filtrage dans Prometheus).
+      application: ${spring.application.name}
+
+notification:
+  # Expéditeur des mails.
+  from: ${MAIL_FROM:Guichet <billetterie@guichet.local>}
+  # Adresse publique du front : liens « voir ma réservation » dans les mails.
+  front-url: ${FRONT_URL:http://localhost:4200}

@@ -2,14 +2,17 @@
 # Déploie les services Guichet sur le cluster avec les images de ghcr.io.
 #
 # Usage : ./deploy.sh [tag] [service...]
-#   ./deploy.sh 0.4.0                       -> supervision + kafka + les 4 services
+#   ./deploy.sh 0.4.0                       -> supervision + kafka + les 5 services
 #   ./deploy.sh 0.4.0 payment               -> seulement le paiement
 #   CONFIRM=1 ./deploy.sh 0.4.0             -> demande « yes » avant chaque apply
 #
 # Secrets lus dans .env (copier .env.example) :
 #   STRIPE_SECRET_KEY      clé Stripe de TEST (sk_test_...), requise pour payment
+#   STRIPE_PUBLISHABLE_KEY clé publique de TEST (pk_test_...), requise pour payment
 #   STRIPE_WEBHOOK_SECRET  optionnel (whsec_...)
 #   REGISTRY_TOKEN         optionnel (packages GitHub privés)
+#   SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_STARTTLS, MAIL_FROM
+#                          optionnels (notification) : vides = Mailpit dans le cluster
 
 # Lancé avec `sh` (dash sur Ubuntu) : on se relance avec bash.
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
@@ -22,7 +25,7 @@ TAG="${1:-0.1.0}"
 shift || true
 SERVICES=("$@")
 # Kafka d'abord (les services s'y connectent), le front en dernier.
-[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(supervision kafka catalogue reservation payment front)
+[[ ${#SERVICES[@]} -eq 0 ]] && SERVICES=(supervision kafka catalogue reservation payment notification front)
 
 # Projets d'infrastructure : images officielles, pas de tag Guichet.
 is_infra() { [[ "$1" == "kafka" || "$1" == "supervision" ]]; }
@@ -45,8 +48,15 @@ if [[ -f "${ENV_FILE}" ]]; then
     value="${value#\'}"; value="${value%\'}"
     case "${key}" in
       STRIPE_SECRET_KEY)     : "${TF_VAR_stripe_secret_key:=${value}}" ;;
+      STRIPE_PUBLISHABLE_KEY) : "${TF_VAR_stripe_publishable_key:=${value}}" ;;
       STRIPE_WEBHOOK_SECRET) : "${TF_VAR_stripe_webhook_secret:=${value}}" ;;
       REGISTRY_TOKEN)        : "${TF_VAR_registry_token:=${value}}" ;;
+      SMTP_HOST)             : "${TF_VAR_smtp_host:=${value}}" ;;
+      SMTP_PORT)             : "${TF_VAR_smtp_port:=${value}}" ;;
+      SMTP_USERNAME)         : "${TF_VAR_smtp_username:=${value}}" ;;
+      SMTP_PASSWORD)         : "${TF_VAR_smtp_password:=${value}}" ;;
+      SMTP_STARTTLS)         : "${TF_VAR_smtp_starttls:=${value}}" ;;
+      MAIL_FROM)             : "${TF_VAR_mail_from:=${value}}" ;;
     esac
   done < "${ENV_FILE}"
 fi
@@ -57,6 +67,13 @@ if [[ -n "${TF_VAR_registry_token:-}" ]]; then
 else
   unset TF_VAR_registry_token
 fi
+
+# SMTP (service notification) : optionnel, vide = Mailpit. Une variable vide
+# n'est pas transmise, Terraform garde alors sa valeur par défaut.
+for var in TF_VAR_smtp_host TF_VAR_smtp_port TF_VAR_smtp_username TF_VAR_smtp_password \
+           TF_VAR_smtp_starttls TF_VAR_mail_from; do
+  if [[ -n "${!var:-}" ]]; then export "${var}"; else unset "${var}"; fi
+done
 
 # Webhook Stripe : optionnel.
 if [[ -n "${TF_VAR_stripe_webhook_secret:-}" ]]; then
@@ -70,6 +87,13 @@ if [[ " ${SERVICES[*]} " == *" payment "* ]]; then
     sk_live_*|rk_live_*) echo "Clé Stripe LIVE refusée : utilisez une clé de test." >&2; exit 1 ;;
     "") echo "STRIPE_SECRET_KEY manquante : copiez .env.example en .env et remplissez-la." >&2; exit 1 ;;
     *) echo "STRIPE_SECRET_KEY invalide (attendu : sk_test_...)." >&2; exit 1 ;;
+  esac
+  # Clé publique : le formulaire Stripe est affiché dans le site (Embedded Checkout).
+  case "${TF_VAR_stripe_publishable_key:-}" in
+    pk_test_*) export TF_VAR_stripe_publishable_key ;;
+    pk_live_*) echo "Clé publique Stripe LIVE refusée : utilisez une clé de test." >&2; exit 1 ;;
+    "") echo "STRIPE_PUBLISHABLE_KEY manquante dans .env (pk_test_..., même page que la clé secrète)." >&2; exit 1 ;;
+    *) echo "STRIPE_PUBLISHABLE_KEY invalide (attendu : pk_test_...)." >&2; exit 1 ;;
   esac
 fi
 
@@ -131,5 +155,6 @@ echo "==> Pods Guichet"
 echo
 echo "Front      : http://172.16.119.11:30080"
 echo "Prometheus : http://172.16.119.10:30090"
+echo "Mailpit    : http://172.16.119.10:30085  (mails envoyés par le service notification)"
 echo "Grafana    : http://172.16.119.10:30091  (admin / mot de passe :"
 echo "             terraform -chdir=${HERE}/supervision output -raw grafana_admin_password)"

@@ -26,6 +26,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 import fr.guichet.payment.common.PaymentConflictException;
+import fr.guichet.payment.common.PaymentProviderException;
 import fr.guichet.payment.events.PaymentEvent;
 import fr.guichet.payment.events.ReservationEvent;
 import fr.guichet.payment.stripe.PaymentGateway;
@@ -50,7 +51,7 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneId.of("UTC"));
-        service = new PaymentService(payments, gateway, events, clock, "eur", "http://front/");
+        service = new PaymentService(payments, gateway, events, clock, "eur", "http://front/", "pk_test_1");
     }
 
     private static Payment pending() {
@@ -58,7 +59,7 @@ class PaymentServiceTest {
     }
 
     private static SessionState session(String status, String paymentStatus) {
-        return new SessionState("cs_1", REF, status, paymentStatus, "pi_1", "https://checkout.stripe.com/c/cs_1");
+        return new SessionState("cs_1", REF, status, paymentStatus, "pi_1", "cs_1_secret");
     }
 
     private PaymentEvent publishedEvent() {
@@ -83,19 +84,52 @@ class PaymentServiceTest {
     }
 
     @Test
-    void checkoutCreatesStripeSessionWithReturnUrls() {
+    void checkoutCreatesEmbeddedSession() {
         Payment payment = pending();
         when(payments.lockByReference(REF)).thenReturn(Optional.of(payment));
-        when(gateway.createCheckout(eq(payment), anyString(), anyString(), any(Instant.class)))
-                .thenReturn(new CheckoutSession("cs_1", "https://checkout.stripe.com/c/cs_1"));
+        when(gateway.createCheckout(eq(payment), anyString(), any(Instant.class)))
+                .thenReturn(new CheckoutSession("cs_1", "cs_1_secret"));
 
-        String url = service.startCheckout("g-abcdefgh");
+        EmbeddedCheckout checkout = service.startCheckout("g-abcdefgh");
 
-        assertThat(url).isEqualTo("https://checkout.stripe.com/c/cs_1");
+        assertThat(checkout).isEqualTo(new EmbeddedCheckout("cs_1_secret", "pk_test_1"));
         assertThat(payment.getStripeSessionId()).isEqualTo("cs_1");
         verify(gateway).createCheckout(payment, "http://front/paiement/retour?ref=G-ABCDEFGH",
-                "http://front/reservations/G-ABCDEFGH?paiement=annule",
                 NOW.toInstant(ZoneOffset.UTC).plusSeconds(31 * 60));
+    }
+
+    @Test
+    void checkoutReusesOpenEmbeddedSession() {
+        Payment payment = pending();
+        payment.attachSession("cs_1", NOW);
+        when(payments.lockByReference(REF)).thenReturn(Optional.of(payment));
+        when(gateway.retrieve("cs_1")).thenReturn(session("open", "unpaid"));
+
+        assertThat(service.startCheckout(REF).clientSecret()).isEqualTo("cs_1_secret");
+        verify(gateway, never()).createCheckout(any(), anyString(), any());
+    }
+
+    @Test
+    void checkoutReplacesLegacyHostedSession() {
+        Payment payment = pending();
+        payment.attachSession("cs_old", NOW);
+        when(payments.lockByReference(REF)).thenReturn(Optional.of(payment));
+        when(gateway.retrieve("cs_old"))
+                .thenReturn(new SessionState("cs_old", REF, "open", "unpaid", null, null));
+        when(gateway.createCheckout(eq(payment), anyString(), any(Instant.class)))
+                .thenReturn(new CheckoutSession("cs_2", "cs_2_secret"));
+
+        assertThat(service.startCheckout(REF).clientSecret()).isEqualTo("cs_2_secret");
+        verify(gateway).expire("cs_old");
+        assertThat(payment.getStripeSessionId()).isEqualTo("cs_2");
+    }
+
+    @Test
+    void checkoutUnavailableWithoutPublishableKey() {
+        Clock clock = Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneId.of("UTC"));
+        PaymentService unconfigured = new PaymentService(payments, gateway, events, clock, "eur", "http://front", " ");
+
+        assertThatThrownBy(() -> unconfigured.startCheckout(REF)).isInstanceOf(PaymentProviderException.class);
     }
 
     @Test

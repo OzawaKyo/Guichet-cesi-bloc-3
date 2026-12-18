@@ -38,6 +38,22 @@ scrape_configs:
       - action: labelmap
         regex: __meta_kubernetes_node_label_(.+)
 
+  # Résultats des sondes liveness / readiness de chaque conteneur : sert de SLI au front
+  # (nginx statique, sans métriques applicatives). Seuls ces compteurs sont gardés.
+  - job_name: kubelet-probes
+    scheme: https
+    metrics_path: /metrics/probes
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      insecure_skip_verify: true
+    kubernetes_sd_configs:
+      - role: node
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: prober_probe_total
+        action: keep
+
   # cAdvisor (dans le kubelet) : CPU / mémoire / réseau de chaque conteneur.
   - job_name: cadvisor
     scheme: https

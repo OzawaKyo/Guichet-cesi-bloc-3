@@ -52,20 +52,36 @@ git tag v0.2.0 && git push origin v0.2.0      # -> ghcr.io/ozawakyo/guichet-*:0.
 terraform apply -var image=ghcr.io/ozawakyo/guichet-front:0.2.0
 
 === GUICHET : dev local (hors cluster) ===
-cd ~/Docs/cesi/dev/guichet && docker compose up -d        # bases 5436/5437/5438 + Kafka 9092
+cd ~/Docs/cesi/dev/guichet && docker compose up -d        # bases 5436/5437/5438 + Kafka 9092 + Mailpit 1025/8025
 cd catalogue   && ./mvnw spring-boot:run                     # :8081
 cd reservation && ./mvnw spring-boot:run                     # :8082 (appelle le catalogue)
-STRIPE_SECRET_KEY=sk_test_... ./mvnw spring-boot:run       # dans payment/ : :8083
+STRIPE_SECRET_KEY=sk_test_... STRIPE_PUBLISHABLE_KEY=pk_test_... ./mvnw spring-boot:run   # dans payment/ : :8083
+cd notification && ./mvnw spring-boot:run                    # :8084 (mails -> Mailpit http://localhost:8025)
 cd front       && npx ng serve                               # :4200 (proxy /api/payments, /api/reservations, /api)
 
 === GUICHET : paiement (Stripe + Kafka) ===
 # Flux : réservation (PENDING_PAYMENT, 30 min) -> Kafka guichet.reservations -> payment
 #        -> Stripe Checkout -> payment -> Kafka guichet.payments -> réservation CONFIRMED
 # Carte de test Stripe : 4242 4242 4242 4242, date future, CVC quelconque
+# Paiement intégré au site (Embedded Checkout, ui_mode embedded_page) : le formulaire
+# Stripe s'affiche dans la page de réservation, sans redirection.
+#   .env : STRIPE_PUBLISHABLE_KEY=pk_test_... (en plus de STRIPE_SECRET_KEY)
 # Déploiement complet (Kafka + 4 services), demande la clé sk_test_ :
 cd ~/Docs/cesi/dev/guichet/terraform && ./deploy.sh 0.3.0
 # Voir les messages Kafka (cluster) :
 vagrant ssh master1 -c "kubectl -n guichet-kafka exec kafka-0 -- /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic guichet.payments --from-beginning --max-messages 5"
+
+=== GUICHET : notification (mails) ===
+# Service guichet/notification (:8084, namespace guichet-notification) : lit Kafka
+# guichet.reservations et envoie un mail au client à chaque étape :
+#   RESERVATION_CREATED   -> « Vos places sont bloquées, payez avant HHhMM » (lien pour payer)
+#   RESERVATION_CONFIRMED -> « Vos billets sont confirmés » (payée ou gratuite)
+#   RESERVATION_CANCELLED -> annulation (remboursement auto si payé) ou expiration
+# Mails capturés par Mailpit (rien ne sort du cluster) : http://172.16.119.10:30085
+# Vrais mails : SMTP_HOST / SMTP_PORT / SMTP_USERNAME / SMTP_PASSWORD / SMTP_STARTTLS /
+#   MAIL_FROM dans guichet/terraform/.env (ex. Gmail : smtp.gmail.com, 587, true + mot de passe d'application)
+# Échec SMTP : 5 nouvelles tentatives (5 s) ; métrique notification_emails_total{type,result}
+cd ~/Docs/cesi/dev/guichet/terraform && ./deploy.sh 0.9.0 reservation notification supervision
 
 === Supervision (Prometheus) ===
 Namespace : supervision  (projet guichet/terraform/supervision)
@@ -89,10 +105,16 @@ Requêtes utiles :
   - Prometheus : http://172.16.119.10:30090
   - Grafana : http://172.16.119.10:30091,  fontSet="fa-light" fontIcon="fa, fi" 
 === SLI / SLO / SLA (Grafana : dossier Guichet > « Guichet — SLO ») ===
-SLI dispo   = requêtes sans 5xx / toutes les requêtes (hors /actuator), par service et global
-SLI latence = requêtes < 500 ms / toutes (paliers publiés par Spring : management.metrics.distribution.slo)
-SLO = 99,5 % dispo + 95 % < 500 ms sur 30 j  -> 216 min de panne tolérées
-SLA = 99 % dispo sur 30 j                    -> 432 min (engagement client, pénalités en dessous)
+Un SLI par service, lié au parcours utilisateur qu'il protège (5xx seulement, hors /actuator) :
+  Front       : minutes où au moins un pod nginx passe sa sonde readiness   SLO 99,9 %  (43 min / 30 j)
+  Catalogue   : requêtes sans 5xx + lectures GET < 300 ms (95 %)           SLO 99,5 %  (216 min)
+  Réservation : requêtes sans 5xx + POST /api/reservations < 1 s (95 %)    SLO 99,5 %
+  Paiement    : requêtes sans 5xx + POST …/checkout (Stripe) < 1 s (95 %)  SLO 99,5 %
+  Kafka       : messages publiés/consommés sans exception + retard          SLO 99,9 %
+  Notification: tentatives d'envoi de mail acceptées par le SMTP           SLO 99,5 %
+                (consommateur notification exclu du SLI Kafka)
+SLA = 99 % pour tous, sur 30 j -> 432 min (engagement client, pénalités en dessous)
 Budget d'erreur = 1 - (1 - SLI) / (1 - SLO) ; burn rate > 14,4 sur 1 h = alerte
-Réglages : guichet/terraform/supervision/variables.tf (slo_availability, sla_availability,
-           slo_latency_seconds, slo_latency_target, slo_window_days) ; rétention Prometheus 35 j
+Sans trafic : « Aucun trafic » (gris), pas un faux 100 %. Le volume mesuré est affiché à côté.
+Réglages : guichet/terraform/supervision/variables.tf (slo_services, sla_availability,
+           slo_window_days) ; rétention Prometheus 35 j

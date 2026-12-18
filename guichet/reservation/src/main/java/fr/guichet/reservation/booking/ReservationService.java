@@ -69,11 +69,10 @@ public class ReservationService {
                 request.customerEmail().trim().toLowerCase(), quantity, event.priceFrom(), now,
                 now.plus(paymentTimeout)));
 
-        if (reservation.getStatus() == ReservationStatus.PENDING_PAYMENT) {
-            events.publishEvent(new ReservationEvent(ReservationEvent.CREATED, reservation.getReference(),
-                    reservation.getEventTitle(), reservation.getCustomerEmail(), reservation.getQuantity(),
-                    reservation.getTotalPrice(), reservation.getPaymentDeadline(), null, now));
-        }
+        // En attente de paiement (le service paiement prépare la session), ou gratuite et déjà confirmée.
+        publish(reservation.getStatus() == ReservationStatus.PENDING_PAYMENT
+                ? ReservationEvent.CREATED
+                : ReservationEvent.CONFIRMED, reservation, null);
         return ReservationDto.from(reservation);
     }
 
@@ -99,6 +98,7 @@ public class ReservationService {
         reservations.lockByReference(reference).ifPresent(reservation -> {
             if (reservation.getStatus() == ReservationStatus.PENDING_PAYMENT) {
                 reservation.confirm();
+                publish(ReservationEvent.CONFIRMED, reservation, null);
                 log.info("Réservation {} confirmée (payée)", reference);
             } else {
                 // Annulée/expirée entre-temps : le service paiement rembourse à réception
@@ -115,6 +115,8 @@ public class ReservationService {
                 .ifPresent(r -> {
                     releaseSeats(r);
                     r.expire(now());
+                    // Le paiement est déjà FAILED côté service paiement : il ignore cet événement.
+                    publish(ReservationEvent.CANCELLED, r, "Paiement non abouti");
                     log.info("Réservation {} expirée (paiement échoué)", reference);
                 });
     }
@@ -169,11 +171,17 @@ public class ReservationService {
         } else {
             reservation.cancel(now());
         }
-        if (reservation.getTotalPrice().signum() > 0) {
-            events.publishEvent(new ReservationEvent(ReservationEvent.CANCELLED, reservation.getReference(),
-                    reservation.getEventTitle(), reservation.getCustomerEmail(), reservation.getQuantity(),
-                    reservation.getTotalPrice(), null, reason, now()));
-        }
+        // Publié aussi pour une réservation gratuite : le service paiement n'a alors
+        // aucun paiement à traiter, mais le client reçoit le mail d'annulation.
+        publish(ReservationEvent.CANCELLED, reservation, reason);
+    }
+
+    /** Publie l'événement Kafka (envoyé après validation de la transaction). */
+    private void publish(String type, Reservation r, String reason) {
+        events.publishEvent(new ReservationEvent(type, r.getReference(), r.getEventTitle(), r.getCustomerEmail(),
+                r.getQuantity(), r.getTotalPrice(),
+                r.getStatus() == ReservationStatus.PENDING_PAYMENT ? r.getPaymentDeadline() : null, reason, now(),
+                r.getCustomerName(), r.getEventStartsAt(), r.getVenueName(), r.getVenueCity()));
     }
 
     private void releaseSeats(Reservation reservation) {

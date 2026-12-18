@@ -11,6 +11,7 @@ on:
       - "guichet/catalogue/**"
       - "guichet/reservation/**"
       - "guichet/payment/**"
+      - "guichet/notification/**"
       - "guichet/front/**"
       - ".github/workflows/images.yml"
   workflow_dispatch:
@@ -26,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [catalogue, reservation, payment, front]
+        service: [catalogue, reservation, payment, notification, front]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

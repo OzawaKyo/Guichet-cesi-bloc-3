@@ -21,22 +21,24 @@ describe('PaymentApi', () => {
     vi.useRealTimers();
   });
 
-  it('réessaie tant que le paiement est « en préparation », puis renvoie l’URL Stripe', () => {
-    let url: string | undefined;
-    api.checkoutUrl('G-ABC').subscribe((value) => (url = value));
+  it('réessaie tant que le paiement est « en préparation », puis renvoie la session Stripe', () => {
+    let secret: string | undefined;
+    api.checkout('G-ABC').subscribe((value) => (secret = value.clientSecret));
 
     http
       .expectOne('/api/payments/G-ABC/checkout')
       .flush({ detail: 'Le paiement est en préparation' }, { status: 409, statusText: 'Conflict' });
     vi.advanceTimersByTime(700);
 
-    http.expectOne('/api/payments/G-ABC/checkout').flush({ url: 'https://checkout.stripe.com/c/1' });
-    expect(url).toBe('https://checkout.stripe.com/c/1');
+    http
+      .expectOne('/api/payments/G-ABC/checkout')
+      .flush({ clientSecret: 'cs_1_secret', publishableKey: 'pk_test_1' });
+    expect(secret).toBe('cs_1_secret');
   });
 
   it('ne réessaie pas sur un autre conflit', () => {
     let failed = false;
-    api.checkoutUrl('G-ABC').subscribe({ error: () => (failed = true) });
+    api.checkout('G-ABC').subscribe({ error: () => (failed = true) });
 
     http
       .expectOne('/api/payments/G-ABC/checkout')

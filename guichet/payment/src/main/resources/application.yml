@@ -42,11 +42,14 @@ management:
 
 payment:
   currency: eur
-  # Adresse publique du front : Stripe y renvoie le client après le paiement.
+  # Adresse publique du front : retour après un moyen de paiement à redirection.
   front-url: ${FRONT_URL:http://localhost:4200}
   stripe:
     # Clé secrète Stripe (mode test : sk_test_...). Vide = paiement désactivé (503).
     secret-key: ${STRIPE_SECRET_KEY:}
+    # Clé publique (pk_test_...), transmise au front pour afficher le formulaire
+    # Stripe dans le site. Vide = paiement désactivé (503).
+    publishable-key: ${STRIPE_PUBLISHABLE_KEY:}
     # Secret de signature des webhooks (whsec_...), optionnel : sans lui le
     # paiement est confirmé au retour du client sur le front.
     webhook-secret: ${STRIPE_WEBHOOK_SECRET:}

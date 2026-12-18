@@ -70,6 +70,14 @@ services:
     ports:
       - "9092:9092"
 
+  # Faux serveur SMTP pour le service notification : http://localhost:8025 affiche les mails reçus.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: guichet-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   catalogue-data:
   reservation-data:

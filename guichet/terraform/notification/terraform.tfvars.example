@@ -1,0 +1,14 @@
+# Copier en terraform.tfvars pour surcharger les valeurs par défaut.
+# image    = "ghcr.io/ozawakyo/guichet-notification:0.9.0"
+# replicas = 1
+
+# Par défaut les mails partent dans Mailpit (http://172.16.119.10:30085) et
+# ne quittent pas le cluster. Pour envoyer de vrais mails (ex. Gmail avec un
+# mot de passe d'application) :
+# smtp_host     = "smtp.gmail.com"
+# smtp_port     = 587
+# smtp_starttls = true
+# mail_from     = "Guichet <mon.adresse@gmail.com>"
+#
+# Identifiants : ne pas les mettre ici, les écrire dans terraform/.env
+# (SMTP_USERNAME / SMTP_PASSWORD), lu par deploy.sh.

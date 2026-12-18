@@ -1,7 +1,5 @@
 package fr.guichet.payment.payment;
 
-import java.util.Map;
-
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,13 +16,13 @@ public class PaymentController {
         this.service = service;
     }
 
-    /** Ouvre la page de paiement Stripe : le front redirige le client vers « url ». */
+    /** Prépare le formulaire Stripe affiché dans le site (Embedded Checkout). */
     @PostMapping("/{reference}/checkout")
-    public Map<String, String> checkout(@PathVariable String reference) {
-        return Map.of("url", service.startCheckout(reference));
+    public EmbeddedCheckout checkout(@PathVariable String reference) {
+        return service.startCheckout(reference);
     }
 
-    /** Appelé par le front au retour de Stripe. */
+    /** Appelé par le front quand Stripe signale la fin du paiement. */
     @PostMapping("/{reference}/confirm")
     public PaymentDto confirm(@PathVariable String reference) {
         return service.confirm(reference);

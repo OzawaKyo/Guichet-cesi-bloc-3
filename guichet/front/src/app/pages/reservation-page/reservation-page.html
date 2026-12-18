@@ -60,27 +60,36 @@
             <g-icon name="refresh" [size]="16" />
             Actualiser
           </button>
+        } @else if (paying()) {
+          <button type="button" class="btn btn-ghost" (click)="paying.set(false)">
+            <g-icon name="x" [size]="16" />
+            Fermer le paiement
+          </button>
         } @else {
-          <button type="button" class="btn btn-primary btn-lg" [disabled]="redirecting()" (click)="pay(r.reference)">
-            @if (redirecting()) {
-              Redirection vers Stripe…
-            } @else {
-              <g-icon name="lock" [size]="17" />
-              Payer {{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}
-            }
+          <button type="button" class="btn btn-primary btn-lg" (click)="paying.set(true)">
+            <g-icon name="lock" [size]="17" />
+            Payer {{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}
           </button>
           <p class="secure muted">
             <g-icon name="shield" [size]="14" />
-            Paiement sécurisé par Stripe
-          </p>
-        }
-        @if (payError(); as message) {
-          <p class="notice is-error" role="alert">
-            <g-icon name="alert" [size]="18" />
-            {{ message }}
+            Paiement sécurisé par Stripe, sans quitter Guichet
           </p>
         }
       </div>
+
+      @if (paying() && !expiredLocally()) {
+        <div class="checkout" id="paiement">
+          <p class="checkout-total">
+            <span class="muted">Total à régler</span>
+            <strong>{{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</strong>
+          </p>
+          <g-stripe-checkout [reference]="r.reference" (completed)="onPaid(r.reference)" />
+          <p class="secure muted test-hint">
+            <g-icon name="sparkle" [size]="14" />
+            Mode test : carte 4242 4242 4242 4242, date future, n'importe quel CVC.
+          </p>
+        </div>
+      }
     </section>
   } @else if (justBooked() && r.status === 'CONFIRMED') {
     <p class="banner" role="status">

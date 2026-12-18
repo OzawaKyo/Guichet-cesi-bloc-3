@@ -9,3 +9,6 @@
 
 # Clé Stripe (mode test, sk_test_...) : ne pas la mettre ici, l'exporter :
 #   export TF_VAR_stripe_secret_key=sk_test_xxx
+
+# Clé publique Stripe (pk_test_...), lue dans .env par deploy.sh :
+#   export TF_VAR_stripe_publishable_key=pk_test_xxx

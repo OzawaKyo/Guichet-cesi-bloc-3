@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import fr.guichet.payment.common.NotFoundException;
 import fr.guichet.payment.common.PaymentConflictException;
+import fr.guichet.payment.common.PaymentProviderException;
 import fr.guichet.payment.events.PaymentEvent;
 import fr.guichet.payment.events.ReservationEvent;
 import fr.guichet.payment.stripe.PaymentGateway;
@@ -31,16 +32,19 @@ public class PaymentService {
     private final Clock clock;
     private final String currency;
     private final String frontUrl;
+    private final String publishableKey;
 
     public PaymentService(PaymentRepository payments, PaymentGateway gateway, ApplicationEventPublisher events,
             Clock clock, @Value("${payment.currency}") String currency,
-            @Value("${payment.front-url}") String frontUrl) {
+            @Value("${payment.front-url}") String frontUrl,
+            @Value("${payment.stripe.publishable-key}") String publishableKey) {
         this.payments = payments;
         this.gateway = gateway;
         this.events = events;
         this.clock = clock;
         this.currency = currency;
         this.frontUrl = frontUrl.replaceAll("/+$", "");
+        this.publishableKey = publishableKey == null ? "" : publishableKey.trim();
     }
 
     // ------------------------------------------------------------------ Kafka
@@ -80,9 +84,15 @@ public class PaymentService {
 
     // ------------------------------------------------------------------ API
 
-    /** Ouvre (ou réutilise) une session Stripe Checkout et renvoie son URL. */
+    /**
+     * Ouvre (ou réutilise) une session Stripe Checkout intégrée et renvoie de quoi
+     * afficher le formulaire de paiement dans le site.
+     */
     @Transactional
-    public String startCheckout(String reference) {
+    public EmbeddedCheckout startCheckout(String reference) {
+        if (publishableKey.isBlank()) {
+            throw new PaymentProviderException("STRIPE_PUBLISHABLE_KEY n'est pas configurée", null);
+        }
         Payment payment = payments.lockByReference(normalize(reference))
                 .orElseThrow(() -> new PaymentConflictException(
                         "Le paiement de cette réservation est en préparation, réessayez dans un instant."));
@@ -99,17 +109,19 @@ public class PaymentService {
                 apply(payment, state);
                 throw new PaymentConflictException("Cette réservation est déjà payée.");
             }
-            if (state.open() && state.url() != null) {
-                return state.url();
+            if (state.open()) {
+                if (state.clientSecret() != null) {
+                    return new EmbeddedCheckout(state.clientSecret(), publishableKey);
+                }
+                // Ancienne session « page Stripe » (sans secret client) : on la ferme.
+                gateway.expire(state.id());
             }
         }
-        String ref = payment.getReservationReference();
         PaymentGateway.CheckoutSession session = gateway.createCheckout(payment,
-                frontUrl + "/paiement/retour?ref=" + ref,
-                frontUrl + "/reservations/" + ref + "?paiement=annule",
+                frontUrl + "/paiement/retour?ref=" + payment.getReservationReference(),
                 clock.instant().plus(SESSION_TTL));
         payment.attachSession(session.id(), now());
-        return session.url();
+        return new EmbeddedCheckout(session.clientSecret(), publishableKey);
     }
 
     /** Retour du client après Stripe : on relit l'état de la session chez Stripe. */

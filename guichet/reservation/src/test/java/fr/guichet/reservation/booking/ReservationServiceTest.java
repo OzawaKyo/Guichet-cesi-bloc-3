@@ -86,6 +86,28 @@ class ReservationServiceTest {
         ReservationEvent published = published();
         assertThat(published.type()).isEqualTo(ReservationEvent.CREATED);
         assertThat(published.totalAmount()).isEqualByComparingTo("118.50");
+        assertThat(published.paymentDeadline()).isEqualTo(NOW.plusMinutes(30));
+        assertThat(published.customerName()).isEqualTo("Alice Martin");
+        assertThat(published.eventStartsAt()).isEqualTo(NOW.plusDays(10));
+        assertThat(published.venueName()).isEqualTo("Zénith Paris");
+        assertThat(published.venueCity()).isEqualTo("Paris");
+    }
+
+    @Test
+    void freeBookingIsConfirmedImmediately() {
+        EventInventory inventory = new EventInventory(7L, 100);
+        when(catalogue.findEvent(7L)).thenReturn(Optional.of(new CatalogueEvent(7L, "Expo libre", NOW.plusDays(3),
+                BigDecimal.ZERO, new CatalogueEvent.Venue("Musée", "Lyon", 100))));
+        when(inventories.findForUpdate(7L)).thenReturn(Optional.of(inventory));
+        when(references.next()).thenReturn("G-FREE0001");
+        when(reservations.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        ReservationDto dto = service.book(request(2));
+
+        assertThat(dto.status()).isEqualTo(ReservationStatus.CONFIRMED);
+        ReservationEvent published = published();
+        assertThat(published.type()).isEqualTo(ReservationEvent.CONFIRMED);
+        assertThat(published.paymentDeadline()).isNull();
     }
 
     @Test
@@ -138,6 +160,40 @@ class ReservationServiceTest {
 
         assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CONFIRMED);
         assertThat(reservation.getPaymentDeadline()).isNull();
+        ReservationEvent published = published();
+        assertThat(published.type()).isEqualTo(ReservationEvent.CONFIRMED);
+        assertThat(published.customerEmail()).isEqualTo("alice@example.com");
+    }
+
+    @Test
+    void paymentFailedExpiresReservationAndNotifies() {
+        Reservation reservation = pendingReservation();
+        EventInventory inventory = new EventInventory(7L, 100);
+        inventory.reserve(2);
+        when(reservations.lockByReference("G-ABCDEFGH")).thenReturn(Optional.of(reservation));
+        when(inventories.findForUpdate(7L)).thenReturn(Optional.of(inventory));
+
+        service.onPaymentFailed("G-ABCDEFGH");
+
+        assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.EXPIRED);
+        assertThat(inventory.remaining()).isEqualTo(100);
+        ReservationEvent published = published();
+        assertThat(published.type()).isEqualTo(ReservationEvent.CANCELLED);
+        assertThat(published.reason()).isEqualTo("Paiement non abouti");
+    }
+
+    @Test
+    void freeReservationCancellationIsPublished() {
+        Reservation reservation = new Reservation("G-FREE0001", 7L, "Expo libre", NOW.plusDays(3), "Musée", "Lyon",
+                "Alice", "alice@example.com", 1, BigDecimal.ZERO, NOW.minusMinutes(5), NOW.plusMinutes(25));
+        when(reservations.lockByReference("G-FREE0001")).thenReturn(Optional.of(reservation));
+        when(inventories.findForUpdate(7L)).thenReturn(Optional.of(new EventInventory(7L, 100)));
+
+        service.cancel("G-FREE0001");
+
+        ReservationEvent published = published();
+        assertThat(published.type()).isEqualTo(ReservationEvent.CANCELLED);
+        assertThat(published.reason()).isEqualTo("Annulée par le client");
     }
 
     @Test

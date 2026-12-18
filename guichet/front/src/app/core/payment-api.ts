@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
-import { Observable, map, retry, throwError, timer } from 'rxjs';
+import { Observable, retry, throwError, timer } from 'rxjs';
 
 const API = '/api/payments';
 
@@ -14,28 +14,33 @@ export interface Payment {
   updatedAt: string;
 }
 
-/** Accès HTTP au service Paiement (Stripe Checkout). */
+/** De quoi afficher Stripe Checkout dans la page (mode intégré). */
+export interface EmbeddedCheckout {
+  clientSecret: string;
+  publishableKey: string;
+}
+
+/** Accès HTTP au service Paiement (Stripe Checkout intégré au site). */
 @Service()
 export class PaymentApi {
   private readonly http = inject(HttpClient);
 
   /**
-   * URL de la page de paiement Stripe. Le paiement est créé de façon asynchrone
-   * (événement Kafka) : juste après la réservation, le service peut répondre 409
-   * « en préparation », on réessaie alors quelques fois.
+   * Ouvre la session Stripe affichée dans le site. Le paiement est créé de façon
+   * asynchrone (événement Kafka) : juste après la réservation, le service peut
+   * répondre 409 « en préparation », on réessaie alors quelques fois.
    */
-  checkoutUrl(reference: string): Observable<string> {
-    return this.http.post<{ url: string }>(`${API}/${encodeURIComponent(reference)}/checkout`, {}).pipe(
+  checkout(reference: string): Observable<EmbeddedCheckout> {
+    return this.http.post<EmbeddedCheckout>(`${API}/${encodeURIComponent(reference)}/checkout`, {}).pipe(
       retry({
         count: 4,
         delay: (error, attempt) =>
           isPreparing(error) ? timer(attempt * 700) : throwError(() => error),
       }),
-      map((response) => response.url),
     );
   }
 
-  /** Au retour de Stripe : le service relit l'état du paiement chez Stripe. */
+  /** Paiement terminé côté Stripe : le service relit l'état de la session chez Stripe. */
   confirm(reference: string): Observable<Payment> {
     return this.http.post<Payment>(`${API}/${encodeURIComponent(reference)}/confirm`, {});
   }

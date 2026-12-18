@@ -1,14 +1,14 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { DOCUMENT, Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { PaymentApi, paymentErrorMessage } from '../../core/payment-api';
 import { ReservationApi, reservationErrorMessage } from '../../core/reservation-api';
 import { Reservation, STATUS_LABELS } from '../../core/reservation.models';
 import { formatCountdown, injectNow, toTime } from '../../core/time';
 import { Barcode } from '../../shared/barcode/barcode';
 import { Icon } from '../../shared/icon/icon';
+import { StripeCheckout } from '../../shared/stripe-checkout/stripe-checkout';
 
 /** Rayon du cercle de compte à rebours (SVG 120 × 120). */
 const RING_RADIUS = 52;
@@ -36,14 +36,13 @@ function toIcs(r: Reservation): string {
 }
 
 @Component({
-  imports: [RouterLink, DatePipe, CurrencyPipe, Barcode, Icon],
+  imports: [RouterLink, DatePipe, CurrencyPipe, Barcode, Icon, StripeCheckout],
   selector: 'g-reservation-page',
   styleUrl: './reservation-page.scss',
   templateUrl: './reservation-page.html',
 })
 export class ReservationPage {
   private readonly api = inject(ReservationApi);
-  private readonly payments = inject(PaymentApi);
   private readonly document = inject(DOCUMENT);
   private readonly now = injectNow(1000);
 
@@ -51,7 +50,7 @@ export class ReservationPage {
   readonly reference = input.required<string>();
   /** Query param « ?nouvelle=1 » ajouté juste après la réservation. */
   readonly nouvelle = input<string>();
-  /** Query param « ?paiement=annule » : retour depuis Stripe sans payer. */
+  /** Query param « ?paiement=annule » : paiement abandonné. */
   readonly paiement = input<string>();
 
   protected readonly reservation = this.api.byReference(computed(() => this.reference()));
@@ -91,20 +90,14 @@ export class ReservationPage {
 
   /* --- Paiement -------------------------------------------------------------- */
 
-  protected readonly redirecting = signal(false);
-  protected readonly payError = signal<string | null>(null);
+  private readonly router = inject(Router);
 
-  /** Redirige vers la page de paiement Stripe. */
-  protected pay(reference: string): void {
-    this.redirecting.set(true);
-    this.payError.set(null);
-    this.payments.checkoutUrl(reference).subscribe({
-      next: (url) => this.document.location.assign(url),
-      error: (error) => {
-        this.redirecting.set(false);
-        this.payError.set(paymentErrorMessage(error));
-      },
-    });
+  /** Formulaire Stripe affiché dans la page (pas de redirection). */
+  protected readonly paying = signal(false);
+
+  /** Stripe a terminé : on vérifie le paiement et on attend la confirmation. */
+  protected onPaid(reference: string): void {
+    void this.router.navigate(['/paiement/retour'], { queryParams: { ref: reference } });
   }
 
   /* --- Outils du billet ------------------------------------------------------- */
