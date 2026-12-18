@@ -3,10 +3,13 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { CatalogueApi } from '../../core/catalogue-api';
+import { relativeDay, toTime } from '../../core/time';
 import { BookingPanel } from '../../shared/booking-panel/booking-panel';
+import { Icon } from '../../shared/icon/icon';
+import { Poster } from '../../shared/poster/poster';
 
 @Component({
-  imports: [RouterLink, DatePipe, CurrencyPipe, DecimalPipe, BookingPanel],
+  imports: [RouterLink, DatePipe, CurrencyPipe, DecimalPipe, BookingPanel, Icon, Poster],
   selector: 'g-event-detail-page',
   styleUrl: './event-detail-page.scss',
   templateUrl: './event-detail-page.html',
@@ -24,14 +27,24 @@ export class EventDetailPage {
   });
 
   protected readonly event = this.api.eventById(this.eventId);
+
+  protected readonly isPast = computed(() => {
+    const e = this.event.value();
+    return !!e && toTime(e.startsAt) <= Date.now();
+  });
+  protected readonly when = computed(() => {
+    const e = this.event.value();
+    return e ? relativeDay(e.startsAt, Date.now()) : '';
+  });
+  /** Ouverture des portes : une heure avant le début. */
+  protected readonly doorsOpen = computed(() => {
+    const e = this.event.value();
+    return e ? toTime(e.startsAt) - 3_600_000 : undefined;
+  });
+
   protected readonly confirmingDelete = signal(false);
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal(false);
-
-  /** Les dates du catalogue sont locales (sans fuseau), comme new Date('AAAA-MM-JJTHH:mm'). */
-  protected isPast(startsAt: string): boolean {
-    return new Date(startsAt).getTime() <= Date.now();
-  }
 
   protected delete(id: number): void {
     this.deleting.set(true);

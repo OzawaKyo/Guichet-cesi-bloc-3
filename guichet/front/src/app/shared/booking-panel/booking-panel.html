@@ -1,23 +1,88 @@
 <section class="booking" aria-labelledby="booking-title">
-  <h2 id="booking-title">Réserver</h2>
+  <header class="head">
+    <h2 id="booking-title">Réserver</h2>
+    <p class="unit">
+      <strong>{{ unitPrice() | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
+      <span class="muted">/ billet</span>
+    </p>
+  </header>
 
   @if (past()) {
-    <p class="muted">Cet événement est passé, la billetterie est fermée.</p>
+    <div class="closed">
+      <g-icon name="clock" [size]="22" />
+      <p>Cet événement est passé, la billetterie est fermée.</p>
+    </div>
   } @else if (availability.error()) {
-    <p class="field-error" role="alert">La billetterie est momentanément indisponible.</p>
+    <p class="notice is-error" role="alert">
+      <g-icon name="alert" [size]="18" />
+      La billetterie est momentanément indisponible.
+    </p>
   } @else if (remaining() === 0) {
-    <p class="sold-out">Complet</p>
+    <div class="closed sold-out">
+      <span class="stamp">Complet</span>
+      <p>Toutes les places sont parties. Revenez plus tard : des places se libèrent parfois.</p>
+    </div>
   } @else {
-    @if (remaining() !== undefined) {
-      <p class="stock" aria-live="polite">
-        <strong>{{ remaining() | number }}</strong> place{{ remaining()! > 1 ? 's' : '' }} restante{{ remaining()! > 1 ? 's' : '' }}
-      </p>
+    @if (availability.value(); as a) {
+      <div class="stock" aria-live="polite">
+        <div class="meter" role="meter" aria-label="Remplissage de la salle" aria-valuemin="0" [attr.aria-valuemax]="a.capacity" [attr.aria-valuenow]="a.reserved">
+          <span class="meter-fill" [style.width.%]="fill() * 100"></span>
+        </div>
+        <p class="stock-text" [class.low]="lowStock()">
+          @if (lowStock()) {
+            <g-icon name="alert" [size]="15" />
+            Dernières places : plus que {{ a.remaining | number }}
+          } @else {
+            <strong>{{ a.remaining | number }}</strong> places disponibles
+          }
+        </p>
+      </div>
+    } @else {
+      <div class="stock">
+        <div class="meter shimmer"></div>
+        <p class="stock-text muted">Vérification des places…</p>
+      </div>
     }
 
     <form class="form" novalidate (submit)="book($event)">
       <div class="field">
+        <span class="label" id="quantity-label">Billets</span>
+        <div class="stepper" role="group" aria-labelledby="quantity-label">
+          <button type="button" class="step" [disabled]="quantity() <= 1" (click)="step(-1)" aria-label="Retirer un billet">
+            <g-icon name="minus" [size]="18" [stroke]="2.2" />
+          </button>
+          <label for="quantity" class="visually-hidden">Nombre de billets (maximum {{ maxQuantity() }})</label>
+          <input
+            id="quantity"
+            class="qty"
+            type="number"
+            inputmode="numeric"
+            [formField]="bookingForm.quantity"
+            [attr.aria-invalid]="bookingForm.quantity().invalid()"
+            aria-describedby="quantity-error"
+          />
+          <button type="button" class="step" [disabled]="quantity() >= maxQuantity()" (click)="step(1)" aria-label="Ajouter un billet">
+            <g-icon name="plus" [size]="18" [stroke]="2.2" />
+          </button>
+          <span class="max muted">max {{ maxQuantity() }}</span>
+        </div>
+        <p id="quantity-error" class="field-error">{{ bookingForm.quantity().errors()[0]?.message }}</p>
+      </div>
+
+      <div class="field">
         <label for="customerName">Nom complet</label>
-        <input id="customerName" class="input" autocomplete="name" [formField]="bookingForm.customerName" [attr.aria-invalid]="bookingForm.customerName().touched() && bookingForm.customerName().invalid()" aria-describedby="customerName-error" />
+        <div class="input-icon">
+          <g-icon name="user" [size]="18" />
+          <input
+            id="customerName"
+            class="input"
+            autocomplete="name"
+            placeholder="Camille Martin"
+            [formField]="bookingForm.customerName"
+            [attr.aria-invalid]="bookingForm.customerName().touched() && bookingForm.customerName().invalid()"
+            aria-describedby="customerName-error"
+          />
+        </div>
         <p id="customerName-error" class="field-error">
           @if (bookingForm.customerName().touched()) {
             {{ bookingForm.customerName().errors()[0]?.message }}
@@ -27,34 +92,54 @@
 
       <div class="field">
         <label for="customerEmail">E-mail</label>
-        <input id="customerEmail" class="input" type="email" autocomplete="email" spellcheck="false" [formField]="bookingForm.customerEmail" [attr.aria-invalid]="bookingForm.customerEmail().touched() && bookingForm.customerEmail().invalid()" aria-describedby="customerEmail-error" />
+        <div class="input-icon">
+          <g-icon name="mail" [size]="18" />
+          <input
+            id="customerEmail"
+            class="input"
+            type="email"
+            autocomplete="email"
+            spellcheck="false"
+            placeholder="camille@exemple.fr"
+            [formField]="bookingForm.customerEmail"
+            [attr.aria-invalid]="bookingForm.customerEmail().touched() && bookingForm.customerEmail().invalid()"
+            aria-describedby="customerEmail-error email-hint"
+          />
+        </div>
         <p id="customerEmail-error" class="field-error">
           @if (bookingForm.customerEmail().touched()) {
             {{ bookingForm.customerEmail().errors()[0]?.message }}
           }
         </p>
+        <p id="email-hint" class="hint muted">Elle vous permettra de retrouver vos billets.</p>
       </div>
 
-      <div class="field">
-        <label for="quantity">Billets (max {{ maxQuantity() }})</label>
-        <input id="quantity" class="input" type="number" inputmode="numeric" [formField]="bookingForm.quantity" [attr.aria-invalid]="bookingForm.quantity().invalid()" aria-describedby="quantity-error" />
-        <p id="quantity-error" class="field-error">
-          {{ bookingForm.quantity().errors()[0]?.message }}
-        </p>
+      <div class="total">
+        <span class="muted">{{ quantity() }} × {{ unitPrice() | currency: 'EUR' : 'symbol' : '1.0-2' }}</span>
+        <strong aria-live="polite">{{ total() | currency: 'EUR' : 'symbol' : '1.2-2' }}</strong>
       </div>
-
-      <p class="total">
-        <span class="muted">Total</span>
-        <strong>{{ total() | currency: 'EUR' : 'symbol' : '1.2-2' }}</strong>
-      </p>
 
       @if (serverError(); as message) {
-        <p class="field-error" role="alert">{{ message }}</p>
+        <p class="notice is-error" role="alert">
+          <g-icon name="alert" [size]="18" />
+          {{ message }}
+        </p>
       }
 
-      <button type="submit" class="btn btn-primary" [disabled]="bookingForm().submitting()">
-        {{ bookingForm().submitting() ? 'Réservation…' : 'Réserver' }}
+      <button type="submit" class="btn btn-primary btn-lg btn-block" [disabled]="bookingForm().submitting()">
+        @if (bookingForm().submitting()) {
+          <span class="spinner" aria-hidden="true"></span>
+          Réservation…
+        } @else {
+          <g-icon name="ticket" [size]="19" />
+          Bloquer {{ quantity() > 1 ? 'mes ' + quantity() + ' places' : 'ma place' }}
+        }
       </button>
+
+      <p class="reassure muted">
+        <g-icon name="lock" [size]="14" />
+        Places gardées 30 min · paiement sécurisé par Stripe
+      </p>
     </form>
   }
 </section>

@@ -1,54 +1,109 @@
 <section class="intro">
-  <h1>Mes réservations</h1>
-  <p class="lead">Retrouvez vos billets avec l'adresse e-mail utilisée lors de la réservation.</p>
+  <p class="eyebrow">Espace spectateur</p>
+  <h1 class="display">Mes <span class="outline-text">billets</span></h1>
+  <p class="lead">Retrouvez vos réservations avec l'adresse e-mail utilisée lors de l'achat. Pas de compte, pas de mot de passe.</p>
 </section>
 
 <form class="search glass" novalidate (submit)="search($event)">
   <div class="field">
     <label for="email">E-mail</label>
-    <input id="email" class="input" type="email" autocomplete="email" spellcheck="false" [formField]="searchForm.email" [attr.aria-invalid]="searchForm.email().touched() && searchForm.email().invalid()" aria-describedby="email-error" />
+    <div class="input-icon">
+      <g-icon name="mail" [size]="18" />
+      <input
+        id="email"
+        class="input"
+        type="email"
+        autocomplete="email"
+        spellcheck="false"
+        placeholder="camille@exemple.fr"
+        [formField]="searchForm.email"
+        [attr.aria-invalid]="searchForm.email().touched() && searchForm.email().invalid()"
+        aria-describedby="email-error"
+      />
+    </div>
     <p id="email-error" class="field-error">
       @if (searchForm.email().touched()) {
         {{ searchForm.email().errors()[0]?.message }}
       }
     </p>
   </div>
-  <button type="submit" class="btn btn-primary">Rechercher</button>
+  <button type="submit" class="btn btn-primary btn-lg">
+    <g-icon name="search" [size]="18" />
+    Rechercher
+  </button>
 </form>
 
-<section aria-live="polite" aria-label="Résultats">
+<section class="results" aria-live="polite" aria-label="Résultats">
   @if (reservations.isLoading()) {
-    <p class="muted">Recherche…</p>
+    <ul class="list" aria-hidden="true">
+      @for (i of [0, 1, 2]; track i) {
+        <li class="stub-skeleton shimmer"></li>
+      }
+    </ul>
   } @else if (reservations.error()) {
-    <p class="field-error" role="alert">Le service de réservation ne répond pas. Réessayez.</p>
+    <p class="notice is-error" role="alert">
+      <g-icon name="alert" [size]="18" />
+      Le service de réservation ne répond pas. Réessayez dans un instant.
+    </p>
   } @else if (reservations.hasValue()) {
-    @let list = reservations.value();
-    @if (list.length === 0) {
-      <div class="empty glass">
-        <p>Aucune réservation pour cette adresse.</p>
-        <a class="btn" routerLink="/">Parcourir le catalogue</a>
+    @if (reservations.value().length === 0) {
+      <div class="empty-state glass">
+        <span class="empty-mark"><g-icon name="ticket" [size]="30" /></span>
+        <h2>Aucun billet ici</h2>
+        <p>Aucune réservation pour <strong>{{ searchedEmail() }}</strong>. Vérifiez l'adresse, ou trouvez votre prochaine sortie.</p>
+        <a class="btn" routerLink="/">Parcourir la programmation</a>
       </div>
     } @else {
-      <ul class="list">
-        @for (r of list; track r.reference) {
-          <li>
-            <a class="item glass" [class.cancelled]="r.status === 'CANCELLED' || r.status === 'EXPIRED'" [routerLink]="['/reservations', r.reference]">
-              <span class="date">
-                <span class="day">{{ r.eventStartsAt | date: 'd' }}</span>
-                <span class="month">{{ r.eventStartsAt | date: 'MMM' }}</span>
-              </span>
-              <span class="main">
-                <strong>{{ r.eventTitle }}</strong>
-                <span class="muted">{{ r.venueName }}, {{ r.venueCity }} · {{ r.quantity }} billet{{ r.quantity > 1 ? 's' : '' }}</span>
-              </span>
-              <span class="side">
-                <span class="chip">{{ labels[r.status] }}</span>
-                <span class="price">{{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</span>
-              </span>
-            </a>
-          </li>
-        }
-      </ul>
+      <div class="summary">
+        <p>
+          <strong>{{ reservations.value().length }}</strong> réservation{{ reservations.value().length > 1 ? 's' : '' }}
+          · <strong>{{ totalTickets() }}</strong> billet{{ totalTickets() > 1 ? 's' : '' }} confirmé{{ totalTickets() > 1 ? 's' : '' }}
+        </p>
+        <div class="filters" role="group" aria-label="Filtrer par statut">
+          @for (f of filters(); track f.key) {
+            <button type="button" class="pill" [attr.aria-pressed]="filter() === f.key" (click)="filter.set(f.key)">
+              {{ f.label }} <span class="count">{{ f.count }}</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      @for (group of groups(); track group.key) {
+        <h2 class="group-title">{{ group.title }}</h2>
+        <ul class="list">
+          @for (r of group.items; track r.reference; let i = $index) {
+            <li class="reveal" [style.--i]="i">
+              <a class="stub" [class.dim]="r.status === 'CANCELLED' || r.status === 'EXPIRED'" [routerLink]="['/reservations', r.reference]">
+                <span class="date">
+                  <span class="day">{{ r.eventStartsAt | date: 'dd' }}</span>
+                  <span class="month">{{ r.eventStartsAt | date: 'MMM' }}</span>
+                  <span class="hour">{{ r.eventStartsAt | date: 'HH:mm' }}</span>
+                </span>
+                <span class="main">
+                  <span class="when">{{ when(r) }}</span>
+                  <strong class="title">{{ r.eventTitle }}</strong>
+                  <span class="meta">
+                    <g-icon name="pin" [size]="14" />
+                    {{ r.venueName }}, {{ r.venueCity }}
+                  </span>
+                  <span class="meta mono">{{ r.reference }}</span>
+                </span>
+                <span class="side">
+                  <span class="status" [attr.data-status]="r.status">{{ labels[r.status] }}</span>
+                  <span class="qty">× {{ r.quantity }}</span>
+                  <span class="price">{{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</span>
+                </span>
+                <g-icon class="go" name="arrow-right" [size]="20" />
+              </a>
+            </li>
+          }
+        </ul>
+      }
     }
+  } @else {
+    <div class="hint">
+      <g-icon name="shield" [size]="18" />
+      <p>Vos billets sont liés à votre e-mail. Le lien de chaque billet reste valable même sans recherche.</p>
+    </div>
   }
 </section>

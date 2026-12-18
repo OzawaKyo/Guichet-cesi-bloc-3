@@ -1,6 +1,6 @@
-<header class="header">
+<header class="header" [class.scrolled]="scrolled()">
   <div class="container">
-    <nav class="bar glass" aria-label="Navigation principale">
+    <nav class="bar" aria-label="Navigation principale">
       <a class="brand" routerLink="/" aria-label="Guichet, retour au catalogue">
         <span class="brand-mark" aria-hidden="true">G</span>
         <span class="brand-name">GUICHET</span>
@@ -13,15 +13,21 @@
             routerLinkActive="active"
             [routerLinkActiveOptions]="{ exact: true }"
             ariaCurrentWhenActive="page"
-            >Catalogue</a
           >
+            <g-icon name="sparkle" [size]="16" />
+            <span>Catalogue</span>
+          </a>
         </li>
         <li>
-          <a routerLink="/reservations" routerLinkActive="active" ariaCurrentWhenActive="page">Mes réservations</a>
+          <a routerLink="/reservations" routerLinkActive="active" ariaCurrentWhenActive="page">
+            <g-icon name="ticket" [size]="16" />
+            <span>Mes billets</span>
+          </a>
         </li>
         <li>
-          <a class="btn btn-primary add" routerLink="/evenements/nouveau">
-            <span aria-hidden="true">+</span> <span class="add-label">Ajouter un événement</span>
+          <a class="btn btn-primary add" routerLink="/evenements/nouveau" aria-label="Publier un événement">
+            <g-icon name="plus" [size]="16" [stroke]="2.4" />
+            <span class="add-label">Publier</span>
           </a>
         </li>
       </ul>

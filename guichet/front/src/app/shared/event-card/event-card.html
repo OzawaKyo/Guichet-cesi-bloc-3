@@ -1,26 +1,50 @@
 @let e = event();
-<a class="card glass" [routerLink]="['/evenements', e.id]">
-  <div class="art" [style.background-position]="artPosition()" aria-hidden="true">
-    <span class="art-word">{{ e.categoryLabel }}</span>
+<ng-template #content>
+  <div class="visual">
+    <g-poster
+      class="poster"
+      [seed]="e.id"
+      [category]="e.category"
+      [word]="e.categoryLabel"
+      [style.view-transition-name]="transitionName()"
+    />
+    <span class="chip when">{{ when() }}</span>
   </div>
 
-  <div class="body">
-    <div class="top">
-      <span class="chip">{{ e.categoryLabel }}</span>
-      <time class="date" [attr.datetime]="e.startsAt">
-        <span class="day">{{ e.startsAt | date: 'dd' }}</span>
-        <span class="month">{{ e.startsAt | date: 'MMM' }}</span>
-      </time>
-    </div>
+  <div class="stub">
+    <time class="date" [attr.datetime]="e.startsAt">
+      <span class="day">{{ e.startsAt | date: 'dd' }}</span>
+      <span class="month">{{ e.startsAt | date: 'MMM' }}</span>
+      <span class="hour">{{ e.startsAt | date: 'HH:mm' }}</span>
+    </time>
 
-    <h3 class="title">{{ e.title }}</h3>
-    @if (e.artist) {
-      <p class="artist">{{ e.artist }}</p>
-    }
-
-    <div class="meta">
-      <span>{{ e.venue.name }} · {{ e.venue.city }}</span>
-      <span class="price">dès {{ e.priceFrom | currency: 'EUR' : 'symbol' : '1.0-2' }}</span>
+    <div class="body">
+      <p class="category">
+        <g-icon [name]="e.category" [size]="14" />
+        {{ e.categoryLabel }}
+      </p>
+      <h3 class="title">{{ e.title || 'Titre de l’événement' }}</h3>
+      @if (e.artist) {
+        <p class="artist">{{ e.artist }}</p>
+      }
+      <div class="meta">
+        <span class="venue">
+          <g-icon name="pin" [size]="14" />
+          {{ e.venue.name }} · {{ e.venue.city }}
+        </span>
+        <span class="price">dès <strong>{{ e.priceFrom | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong></span>
+      </div>
     </div>
   </div>
-</a>
+</ng-template>
+
+@if (preview()) {
+  <div class="card is-preview">
+    <ng-container [ngTemplateOutlet]="content" />
+  </div>
+} @else {
+  <a class="card" [routerLink]="['/evenements', e.id]">
+    <ng-container [ngTemplateOutlet]="content" />
+    <span class="go" aria-hidden="true"><g-icon name="arrow-up-right" [size]="18" /></span>
+  </a>
+}

@@ -1,91 +1,200 @@
-<a class="back" routerLink="/reservations"><span aria-hidden="true">←</span> Mes réservations</a>
+<a class="back" routerLink="/reservations">
+  <g-icon name="arrow-left" [size]="16" />
+  Mes billets
+</a>
 
 @if (reservation.error()) {
-  <div class="state glass" role="alert">
+  <div class="empty-state glass" role="alert">
+    <span class="empty-mark"><g-icon name="ticket" [size]="28" /></span>
     <h1>Réservation introuvable</h1>
     <p>Vérifiez la référence, par exemple « G-7KQ2M9XH ».</p>
-    <a class="btn" routerLink="/reservations">Rechercher mes réservations</a>
+    <a class="btn" routerLink="/reservations">Retrouver mes billets</a>
   </div>
 } @else if (reservation.hasValue()) {
   @let r = reservation.value();
+
+  <!-- Paiement à finaliser -->
   @if (r.status === 'PENDING_PAYMENT') {
-    <section class="pay glass" aria-labelledby="pay-title">
-      <div>
-        <h2 id="pay-title">{{ paymentAbandoned() ? 'Paiement non finalisé' : justBooked() ? 'Places bloquées' : 'Paiement en attente' }}</h2>
+    <section class="pay glass" [class.urgent]="urgent()" aria-labelledby="pay-title">
+      <div class="ring" role="timer" [attr.aria-label]="'Temps restant pour payer : ' + countdown()">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="ring-track" cx="60" cy="60" [attr.r]="ringRadius" />
+          <circle
+            class="ring-progress"
+            cx="60"
+            cy="60"
+            [attr.r]="ringRadius"
+            [attr.stroke-dasharray]="ringLength"
+            [attr.stroke-dashoffset]="ringLength * elapsed()"
+          />
+        </svg>
+        <span class="ring-time mono">{{ countdown() }}</span>
+      </div>
+
+      <div class="pay-text">
+        <p class="eyebrow">{{ justBooked() ? 'Étape 2 sur 2' : 'Paiement' }}</p>
+        <h2 id="pay-title">
+          @if (expiredLocally()) {
+            Délai dépassé
+          } @else if (paymentAbandoned()) {
+            Paiement non finalisé
+          } @else if (justBooked()) {
+            Vos places sont bloquées
+          } @else {
+            Paiement en attente
+          }
+        </h2>
         <p class="muted">
-          Vos {{ r.quantity }} place{{ r.quantity > 1 ? 's sont réservées' : ' est réservée' }} jusqu'à
-          <strong>{{ r.paymentDeadline | date: 'HH:mm' }}</strong>. Passé ce délai, elles seront remises en vente.
+          @if (expiredLocally()) {
+            Le délai de paiement est écoulé : les places vont être remises en vente.
+          } @else {
+            {{ r.quantity }} place{{ r.quantity > 1 ? 's gardées' : ' gardée' }} pour vous jusqu'à
+            <strong>{{ r.paymentDeadline | date: 'HH:mm' }}</strong>. Passé ce délai, elles retournent en vente.
+          }
         </p>
       </div>
-      <button type="button" class="btn btn-primary" [disabled]="redirecting()" (click)="pay(r.reference)">
-        {{ redirecting() ? 'Redirection vers Stripe…' : 'Payer ' + (r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2') }}
-      </button>
-      @if (payError(); as message) {
-        <p class="field-error" role="alert">{{ message }}</p>
-      }
-      <p class="secure muted">Paiement sécurisé par Stripe. Vos données bancaires ne transitent pas par Guichet.</p>
+
+      <div class="pay-action">
+        @if (expiredLocally()) {
+          <button type="button" class="btn" (click)="reservation.reload()">
+            <g-icon name="refresh" [size]="16" />
+            Actualiser
+          </button>
+        } @else {
+          <button type="button" class="btn btn-primary btn-lg" [disabled]="redirecting()" (click)="pay(r.reference)">
+            @if (redirecting()) {
+              Redirection vers Stripe…
+            } @else {
+              <g-icon name="lock" [size]="17" />
+              Payer {{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}
+            }
+          </button>
+          <p class="secure muted">
+            <g-icon name="shield" [size]="14" />
+            Paiement sécurisé par Stripe
+          </p>
+        }
+        @if (payError(); as message) {
+          <p class="notice is-error" role="alert">
+            <g-icon name="alert" [size]="18" />
+            {{ message }}
+          </p>
+        }
+      </div>
     </section>
   } @else if (justBooked() && r.status === 'CONFIRMED') {
-    <p class="banner glass" role="status">Réservation confirmée. Conservez votre référence.</p>
+    <p class="banner" role="status">
+      <g-icon name="check" [size]="18" [stroke]="2.4" />
+      Réservation confirmée. Présentez votre référence à l'entrée.
+    </p>
   }
 
-  <article class="ticket glass" [class.cancelled]="r.status === 'CANCELLED' || r.status === 'EXPIRED'">
-    <header class="ticket-head">
-      <span class="chip">{{ labels[r.status] }}</span>
-      <h1>{{ r.eventTitle }}</h1>
-      <p class="muted">
-        <time [attr.datetime]="r.eventStartsAt">{{ r.eventStartsAt | date: "EEEE d MMMM y 'à' HH:mm" }}</time>
-        · {{ r.venueName }}, {{ r.venueCity }}
+  <!-- Le billet -->
+  <article class="ticket" [class.inactive]="inactive()" [attr.aria-label]="'Billet ' + r.reference">
+    <div class="ticket-main">
+      <header class="ticket-top">
+        <span class="brand mono">GUICHET · E-BILLET</span>
+        <span class="status-stamp" [class.visually-hidden]="inactive()" [attr.data-status]="r.status">{{ labels[r.status] }}</span>
+      </header>
+
+      <h1 class="ticket-title display">{{ r.eventTitle }}</h1>
+
+      <p class="ticket-when">
+        <g-icon name="calendar" [size]="17" />
+        <time class="cap" [attr.datetime]="r.eventStartsAt">{{ r.eventStartsAt | date: "EEEE d MMMM y '·' HH:mm" }}</time>
       </p>
-    </header>
+      <p class="ticket-where">
+        <g-icon name="pin" [size]="17" />
+        {{ r.venueName }}, {{ r.venueCity }}
+      </p>
 
-    <div class="perforation" aria-hidden="true"></div>
+      <dl class="ticket-grid">
+        <div>
+          <dt>Titulaire</dt>
+          <dd>{{ r.customerName }}</dd>
+        </div>
+        <div>
+          <dt>Billets</dt>
+          <dd>{{ r.quantity }} × {{ r.unitPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</dd>
+        </div>
+        <div>
+          <dt>Total</dt>
+          <dd class="big">{{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</dd>
+        </div>
+        <div>
+          <dt>Réservé le</dt>
+          <dd>{{ r.createdAt | date: 'd MMM y, HH:mm' }}</dd>
+        </div>
+      </dl>
+    </div>
 
-    <dl class="ticket-body">
-      <div>
-        <dt>Référence</dt>
-        <dd class="reference">{{ r.reference }}</dd>
-      </div>
-      <div>
-        <dt>Au nom de</dt>
-        <dd>{{ r.customerName }}</dd>
-      </div>
-      <div>
-        <dt>Billets</dt>
-        <dd>{{ r.quantity }} × {{ r.unitPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</dd>
-      </div>
-      <div>
-        <dt>Total</dt>
-        <dd class="total">{{ r.totalPrice | currency: 'EUR' : 'symbol' : '1.2-2' }}</dd>
-      </div>
-    </dl>
+    <div class="ticket-stub">
+      <span class="admit mono">ENTRÉE × {{ r.quantity }}</span>
+      <g-barcode class="barcode" [value]="r.reference" />
+      <p class="reference mono">{{ r.reference }}</p>
+      <button type="button" class="copy" (click)="copyReference(r.reference)">
+        <g-icon [name]="copied() ? 'check' : 'ticket'" [size]="14" />
+        {{ copied() ? 'Copiée' : 'Copier la référence' }}
+      </button>
+      <span class="visually-hidden" aria-live="polite">{{ copied() ? 'Référence copiée' : '' }}</span>
+    </div>
+
+    @if (inactive()) {
+      <span class="void" aria-hidden="true">{{ labels[r.status] }}</span>
+    }
   </article>
 
-  <section class="actions glass" aria-label="Gérer la réservation">
-    <a class="btn" [routerLink]="['/evenements', r.eventId]">Voir l'événement</a>
+  <!-- Actions -->
+  <section class="actions" aria-label="Gérer la réservation">
+    <a class="btn" [routerLink]="['/evenements', r.eventId]">
+      <g-icon name="arrow-up-right" [size]="16" />
+      Voir l'événement
+    </a>
+    @if (!inactive()) {
+      <a class="btn" [href]="icsHref()" [download]="r.reference + '.ics'">
+        <g-icon name="calendar" [size]="16" />
+        Ajouter à l'agenda
+      </a>
+    }
+
     @if (r.status === 'CONFIRMED' || r.status === 'PENDING_PAYMENT') {
       @if (!confirmingCancel()) {
-        <button type="button" class="btn btn-danger" (click)="confirmingCancel.set(true)">Annuler la réservation</button>
-      } @else {
-        <p>
-          Annuler la réservation {{ r.reference }} ? Les places seront remises en vente{{ r.status === 'CONFIRMED' ? ' et le paiement remboursé' : '' }}.
-        </p>
+        <button type="button" class="btn btn-ghost btn-danger cancel" (click)="confirmingCancel.set(true)">
+          <g-icon name="x" [size]="16" />
+          Annuler la réservation
+        </button>
+      }
+    } @else if (r.cancelledAt) {
+      <p class="muted cancelled-at">
+        {{ r.status === 'EXPIRED' ? 'Expirée' : 'Annulée' }} le {{ r.cancelledAt | date: "d MMMM y 'à' HH:mm" }}.
+      </p>
+    }
+  </section>
+
+  @if (confirmingCancel()) {
+    <section class="confirm glass" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <h2 id="confirm-title">Annuler {{ r.reference }} ?</h2>
+      <p id="confirm-text" class="muted">
+        Les places seront remises en vente{{ r.status === 'CONFIRMED' ? ' et le paiement remboursé automatiquement' : '' }}.
+        Cette action est définitive.
+      </p>
+      <div class="confirm-actions">
         <button type="button" class="btn btn-danger" [disabled]="cancelling()" (click)="cancel(r.reference)">
           {{ cancelling() ? 'Annulation…' : 'Oui, annuler' }}
         </button>
         <button type="button" class="btn" (click)="confirmingCancel.set(false)">Garder ma réservation</button>
-      }
-    } @else if (r.cancelledAt) {
-      <p class="muted">
-        {{ r.status === 'EXPIRED' ? 'Expirée' : 'Annulée' }} le {{ r.cancelledAt | date: "d MMMM y 'à' HH:mm" }}.
-      </p>
-    }
-    @if (cancelError(); as message) {
-      <p class="field-error" role="alert">{{ message }}</p>
-    }
-  </section>
+      </div>
+    </section>
+  }
+
+  @if (cancelError(); as message) {
+    <p class="notice is-error" role="alert">
+      <g-icon name="alert" [size]="18" />
+      {{ message }}
+    </p>
+  }
 } @else {
-  <div class="loading glass" aria-busy="true">
+  <div class="shimmer ticket-skeleton" aria-busy="true">
     <span class="visually-hidden">Chargement de la réservation…</span>
   </div>
 }

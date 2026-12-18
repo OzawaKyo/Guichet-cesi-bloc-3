@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { MAX_TICKETS, ReservationApi, reservationErrorMessage } from '../../core/reservation-api';
+import { Icon } from '../icon/icon';
 
 interface BookingModel {
   customerName: string;
@@ -12,9 +13,12 @@ interface BookingModel {
   quantity: number;
 }
 
+/** Sous ce seuil de places restantes, on prévient que ça part vite. */
+const LOW_STOCK_RATIO = 0.1;
+
 /** Formulaire de réservation affiché sur la fiche d'un événement. */
 @Component({
-  imports: [FormField, CurrencyPipe, DecimalPipe],
+  imports: [FormField, CurrencyPipe, DecimalPipe, Icon],
   selector: 'g-booking-panel',
   styleUrl: './booking-panel.scss',
   templateUrl: './booking-panel.html',
@@ -32,6 +36,16 @@ export class BookingPanel {
   protected readonly remaining = computed(() => this.availability.value()?.remaining);
   protected readonly maxQuantity = computed(() => Math.min(MAX_TICKETS, this.remaining() ?? MAX_TICKETS));
 
+  /** Taux de remplissage de la salle (0 à 1), pour la jauge. */
+  protected readonly fill = computed(() => {
+    const a = this.availability.value();
+    return a && a.capacity > 0 ? a.reserved / a.capacity : 0;
+  });
+  protected readonly lowStock = computed(() => {
+    const a = this.availability.value();
+    return !!a && a.remaining > 0 && a.remaining <= Math.max(20, a.capacity * LOW_STOCK_RATIO);
+  });
+
   private readonly model = signal<BookingModel>({ customerName: '', customerEmail: '', quantity: 1 });
 
   protected readonly bookingForm = form(this.model, (f) => {
@@ -43,8 +57,16 @@ export class BookingPanel {
     max(f.quantity, () => this.maxQuantity(), { message: 'Trop de billets demandés.' });
   });
 
-  protected readonly total = computed(() => this.unitPrice() * (this.model().quantity || 0));
+  protected readonly quantity = computed(() => this.model().quantity || 0);
+  protected readonly total = computed(() => this.unitPrice() * this.quantity());
   protected readonly serverError = signal<string | null>(null);
+
+  protected step(delta: number): void {
+    this.model.update((m) => ({
+      ...m,
+      quantity: Math.min(this.maxQuantity(), Math.max(1, (m.quantity || 0) + delta)),
+    }));
+  }
 
   protected async book(event: SubmitEvent): Promise<void> {
     event.preventDefault();

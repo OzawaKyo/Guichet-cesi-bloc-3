@@ -2,6 +2,7 @@
   <span class="orb orb-1"></span>
   <span class="orb orb-2"></span>
   <span class="orb orb-3"></span>
+  <span class="grid-lines"></span>
   <span class="grain"></span>
 </div>
 
@@ -13,6 +14,26 @@
   <router-outlet />
 </main>
 
-<footer class="container footer">
-  <p>Guichet · Service Catalogue · Projet CESI</p>
+<footer class="footer">
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <p class="footer-word display" aria-hidden="true">Guichet</p>
+      <p class="muted">La billetterie des concerts, festivals et spectacles. Projet CESI.</p>
+    </div>
+
+    <nav class="footer-nav" aria-label="Pied de page">
+      <a routerLink="/">Catalogue</a>
+      <a routerLink="/reservations">Mes réservations</a>
+      <a routerLink="/evenements/nouveau">Publier un événement</a>
+    </nav>
+
+    <div class="footer-stack">
+      <p class="eyebrow">Sous le capot</p>
+      <ul>
+        @for (tech of stack; track tech) {
+          <li>{{ tech }}</li>
+        }
+      </ul>
+    </div>
+  </div>
 </footer>

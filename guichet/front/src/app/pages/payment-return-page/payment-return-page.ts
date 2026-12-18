@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { PaymentApi, paymentErrorMessage } from '../../core/payment-api';
 import { ReservationApi } from '../../core/reservation-api';
 import { ReservationStatus } from '../../core/reservation.models';
+import { Icon } from '../../shared/icon/icon';
 
 type Step = 'checking' | 'confirmed' | 'processing' | 'failed' | 'error';
 
@@ -14,7 +15,7 @@ type Step = 'checking' | 'confirmed' | 'processing' | 'failed' | 'error';
  * réservation ait confirmé (traitement asynchrone, quelques secondes au plus).
  */
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   selector: 'g-payment-return-page',
   styleUrl: './payment-return-page.scss',
   templateUrl: './payment-return-page.html',
@@ -28,6 +29,15 @@ export class PaymentReturnPage implements OnInit {
   readonly ref = input<string>();
 
   protected readonly step = signal<Step>('checking');
+
+  /** Confettis de la confirmation : positions fixes, calculées une fois. */
+  protected readonly confetti = Array.from({ length: 36 }, (_, id) => ({
+    id,
+    x: (id * 37) % 100,
+    delay: (id * 53) % 600,
+    rotate: ((id * 97) % 720) - 360,
+    size: 5 + ((id * 7) % 6),
+  }));
   protected readonly message = signal<string | null>(null);
   private destroyed = false;
 

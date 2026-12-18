@@ -1,53 +1,237 @@
 :host {
   display: block;
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid var(--glass-border);
 }
 
-h2 {
-  font-size: 1.1rem;
-  margin-bottom: 0.75rem;
+.booking {
+  display: grid;
+  gap: 1.25rem;
 }
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+
+  h2 {
+    font-size: 1.5rem;
+    font-weight: 900;
+    letter-spacing: -0.035em;
+  }
+}
+
+.unit {
+  margin: 0;
+
+  strong {
+    font-size: 1.35rem;
+    font-weight: 900;
+  }
+}
+
+/* --- Places ------------------------------------------------------------- */
+
+.stock {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.meter {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  min-width: 6px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.5), #fff);
+  transition: width 1s var(--ease);
+}
+
+.stock-text {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+
+  strong {
+    color: var(--text);
+  }
+
+  &.low {
+    color: var(--text);
+    font-weight: 700;
+  }
+}
+
+/* --- Formulaire ----------------------------------------------------------- */
 
 .form {
   display: grid;
   gap: 0.35rem;
 }
 
-.stock {
-  margin: 0 0 1rem;
+.label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--text-muted);
+}
 
-  strong {
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background 0.2s var(--ease),
+    border-color 0.2s var(--ease),
+    transform 0.2s var(--ease-spring);
+
+  &:hover:not(:disabled) {
+    background: var(--text);
+    color: var(--ink);
+    border-color: var(--text);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.9);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
   }
 }
 
-.sold-out {
-  display: inline-block;
-  margin: 0;
-  padding: 0.4rem 0.9rem;
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.qty {
+  width: 72px;
+  height: 48px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.8rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+  }
+
+  &[aria-invalid='true'] {
+    color: var(--danger);
+  }
+}
+
+.max {
+  margin-left: auto;
+  font-size: 0.82rem;
+}
+
+.hint {
+  margin: -0.85rem 0 0;
+  font-size: 0.82rem;
 }
 
 .total {
   display: flex;
-  justify-content: space-between;
   align-items: baseline;
-  margin: 0.25rem 0 0.75rem;
+  justify-content: space-between;
+  margin: 0.4rem 0 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--glass-border);
 
   strong {
-    font-size: 1.5rem;
+    font-size: 2.1rem;
+    font-weight: 900;
+    letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
   }
 }
 
-.muted {
+.notice {
+  margin-bottom: 0.75rem;
+}
+
+.reassure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  border-top-color: currentColor;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --- Fermé / complet -------------------------------------------------------- */
+
+.closed {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1.5rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--glass-border);
+  text-align: center;
   color: var(--text-muted);
+
+  p {
+    margin: 0;
+  }
+}
+
+.stamp {
+  padding: 0.35rem 1.1rem;
+  border: 3px solid var(--text);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(-6deg);
 }

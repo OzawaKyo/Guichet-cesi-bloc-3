@@ -1,19 +1,22 @@
 :host {
   display: grid;
-  gap: 1.5rem;
-  max-width: 820px;
+  gap: 1.75rem;
+  max-width: 860px;
   margin-inline: auto;
-  padding-block: 2rem;
+  padding-block: 2rem 4rem;
 }
 
 .intro {
+  display: grid;
+  gap: 0.75rem;
+
   h1 {
-    font-size: clamp(2rem, 5vw, 3rem);
-    font-weight: 900;
+    font-size: clamp(2.8rem, 9vw, 5.5rem);
   }
 
   .lead {
-    margin: 0.5rem 0 0;
+    margin: 0;
+    max-width: 52ch;
     color: var(--text-muted);
   }
 }
@@ -24,14 +27,93 @@
   align-items: flex-start;
   gap: 1rem;
   padding: 1.25rem 1.5rem;
+  border-radius: var(--radius-xl);
 
   .field {
     flex: 1 1 260px;
   }
 
   .btn {
-    margin-top: 1.6rem;
+    margin-top: 1.55rem;
+
+    @media (max-width: 560px) {
+      width: 100%;
+      margin-top: 0;
+    }
   }
+}
+
+.results {
+  display: grid;
+  gap: 1rem;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+
+    strong {
+      color: var(--text);
+    }
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s var(--ease),
+    color 0.2s var(--ease),
+    border-color 0.2s var(--ease);
+
+  .count {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    opacity: 0.7;
+  }
+
+  &:hover {
+    color: var(--text);
+    border-color: var(--glass-highlight);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--text);
+    border-color: var(--text);
+    color: var(--ink);
+  }
+}
+
+.group-title {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .list {
@@ -42,92 +124,189 @@
   list-style: none;
 }
 
-.item {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 1rem 1.25rem;
+/* Talon de billet : bloc date à gauche, perforation, infos, prix */
+.stub {
+  --notch: 11px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 5.5rem 1fr auto auto;
+  align-items: stretch;
+  border-radius: var(--radius-lg, 22px);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
   color: inherit;
   text-decoration: none;
+  overflow: hidden;
+  mask:
+    radial-gradient(circle at 5.5rem 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at 5.5rem 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
   transition:
-    border-color 0.2s var(--ease),
-    background-color 0.2s var(--ease);
+    transform 0.35s var(--ease-spring),
+    background 0.2s var(--ease),
+    border-color 0.2s var(--ease);
 
   &:hover {
-    border-color: var(--glass-highlight);
+    transform: translateY(-3px);
     background: var(--glass-bg-strong);
+    border-color: var(--glass-highlight);
+
+    .go {
+      translate: 4px 0;
+      opacity: 1;
+    }
   }
 
-  &.cancelled {
-    opacity: 0.55;
+  &:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 3px;
+  }
+
+  &.dim {
+    opacity: 0.75;
+
+    .title {
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+    }
   }
 }
 
 .date {
   display: grid;
-  place-items: center;
-  min-width: 3.5rem;
-  padding: 0.4rem;
-  border-radius: var(--radius-sm);
-  background: var(--text);
-  color: var(--bg);
-  line-height: 1.1;
+  place-content: center;
+  justify-items: center;
+  padding: 1rem 0.5rem;
+  border-right: 2px dashed rgba(255, 255, 255, 0.14);
+  line-height: 1;
 
   .day {
-    font-size: 1.4rem;
+    font-size: 2.1rem;
     font-weight: 900;
+    letter-spacing: -0.04em;
   }
 
   .month {
+    margin-top: 0.25rem;
     font-size: 0.75rem;
     font-weight: 700;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .hour {
+    margin-top: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-faint);
   }
 }
 
 .main {
   display: grid;
-  gap: 0.2rem;
-  flex: 1;
+  align-content: center;
+  gap: 0.25rem;
   min-width: 0;
+  padding: 1rem 1.25rem;
 
-  strong {
+  .when {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .title {
     overflow: hidden;
+    font-size: 1.1rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .mono {
+    font-size: 0.75rem;
+    color: var(--text-faint);
   }
 }
 
 .side {
   display: grid;
+  align-content: center;
   justify-items: end;
-  gap: 0.4rem;
-}
+  gap: 0.35rem;
+  padding: 1rem 0.5rem 1rem 0;
 
-.price {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.muted {
-  color: var(--text-muted);
-}
-
-.empty {
-  display: grid;
-  justify-items: center;
-  gap: 1rem;
-  padding: 2.5rem 1.5rem;
-  text-align: center;
-
-  p {
-    margin: 0;
+  .qty {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
     color: var(--text-muted);
+  }
+
+  .price {
+    font-size: 1.15rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
   }
 }
 
-@media (max-width: 560px) {
-  .side .chip {
+.go {
+  align-self: center;
+  margin-right: 1.1rem;
+  opacity: 0.4;
+  transition:
+    translate 0.3s var(--ease-spring),
+    opacity 0.2s var(--ease);
+}
+
+.stub-skeleton {
+  height: 112px;
+  border-radius: var(--radius-lg, 22px);
+}
+
+.hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  color: var(--text-faint);
+  font-size: 0.88rem;
+
+  p {
+    margin: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .stub {
+    grid-template-columns: 4.5rem 1fr auto;
+    mask:
+      radial-gradient(circle at 4.5rem 0, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) top / 100% 51% no-repeat,
+      radial-gradient(circle at 4.5rem 100%, transparent var(--notch), #000 calc(var(--notch) + 0.5px)) bottom / 100% 51% no-repeat;
+  }
+
+  .go,
+  .side .qty {
     display: none;
+  }
+
+  .side .status {
+    font-size: 0.68rem;
+  }
+
+  .main {
+    padding-inline: 0.9rem 0.5rem;
+  }
+
+  .date .day {
+    font-size: 1.7rem;
   }
 }

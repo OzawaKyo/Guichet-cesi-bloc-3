@@ -1,85 +1,155 @@
-<a class="back" routerLink="/"><span aria-hidden="true">←</span> Retour au catalogue</a>
+<a class="back" routerLink="/">
+  <g-icon name="arrow-left" [size]="16" />
+  Catalogue
+</a>
 
 @if (event.error() || (!event.isLoading() && !event.hasValue())) {
-  <div class="state glass" role="alert">
+  <div class="empty-state glass" role="alert">
+    <span class="empty-mark"><g-icon name="ticket" [size]="28" /></span>
     <h1>Événement introuvable</h1>
-    <p>Il a peut-être été retiré du catalogue.</p>
-    <a class="btn" routerLink="/">Voir le catalogue</a>
+    <p>Il a peut-être été retiré de l'affiche.</p>
+    <a class="btn" routerLink="/">Voir la programmation</a>
   </div>
 } @else if (event.hasValue()) {
   @let e = event.value();
-  <article class="layout">
-    <header class="hero glass">
-      <div class="art" aria-hidden="true">
-        <span>{{ e.categoryLabel }}</span>
-      </div>
+  <article>
+    <header class="hero">
+      <g-poster
+        class="hero-poster"
+        [seed]="e.id"
+        [category]="e.category"
+        [word]="e.categoryLabel"
+        [style.view-transition-name]="'poster-' + e.id"
+      />
       <div class="hero-content">
-        <span class="chip">{{ e.categoryLabel }}</span>
-        <h1>{{ e.title }}</h1>
-        @if (e.artist) {
-          <p class="artist">{{ e.artist }}</p>
+        <div class="hero-chips">
+          <span class="chip chip-solid">
+            <g-icon [name]="e.category" [size]="14" />
+            {{ e.categoryLabel }}
+          </span>
+          <span class="chip">{{ when() }}</span>
+        </div>
+        <h1 class="display hero-title">{{ e.title }}</h1>
+        @if (e.artist && e.artist !== e.title) {
+          <p class="hero-artist">{{ e.artist }}</p>
         }
       </div>
     </header>
 
-    <section class="info glass" aria-label="Informations pratiques">
-      <dl>
-        <div>
-          <dt>Date</dt>
-          <dd>
-            <time [attr.datetime]="e.startsAt">{{ e.startsAt | date: 'EEEE d MMMM y' }}</time>
-          </dd>
-        </div>
-        <div>
-          <dt>Heure</dt>
-          <dd>{{ e.startsAt | date: 'HH:mm' }}</dd>
-        </div>
-        <div>
-          <dt>Lieu</dt>
-          <dd>
-            {{ e.venue.name }}<br />
-            <span class="muted">{{ e.venue.address }}{{ e.venue.address ? ', ' : '' }}{{ e.venue.city }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Capacité</dt>
-          <dd>{{ e.venue.capacity | number }} places</dd>
-        </div>
-      </dl>
+    <div class="layout">
+      <div class="main">
+        <ul class="facts">
+          <li class="fact">
+            <g-icon name="calendar" [size]="22" />
+            <span class="fact-label">Date</span>
+            <time class="fact-value cap" [attr.datetime]="e.startsAt">{{ e.startsAt | date: 'EEEE d MMMM y' }}</time>
+          </li>
+          <li class="fact">
+            <g-icon name="clock" [size]="22" />
+            <span class="fact-label">Horaires</span>
+            <span class="fact-value">{{ e.startsAt | date: 'HH:mm' }}</span>
+            <span class="fact-sub muted">Portes à {{ doorsOpen() | date: 'HH:mm' }}</span>
+          </li>
+          <li class="fact">
+            <g-icon name="pin" [size]="22" />
+            <span class="fact-label">Lieu</span>
+            <span class="fact-value">{{ e.venue.name }}</span>
+            <span class="fact-sub muted">{{ e.venue.address }}{{ e.venue.address ? ', ' : '' }}{{ e.venue.city }}</span>
+          </li>
+          <li class="fact">
+            <g-icon name="users" [size]="22" />
+            <span class="fact-label">Jauge</span>
+            <span class="fact-value">{{ e.venue.capacity | number }}</span>
+            <span class="fact-sub muted">places</span>
+          </li>
+        </ul>
 
-      <div class="price-box">
-        <span class="muted">À partir de</span>
-        <strong>{{ e.priceFrom | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
+        @if (e.description) {
+          <section class="about" aria-labelledby="about">
+            <p class="eyebrow" id="about">À propos</p>
+            <p class="about-text">{{ e.description }}</p>
+          </section>
+        }
+
+        <section class="good-to-know" aria-labelledby="gtk">
+          <p class="eyebrow" id="gtk">Bon à savoir</p>
+          <ul>
+            <li>
+              <g-icon name="ticket" [size]="20" />
+              <div>
+                <strong>Billet électronique</strong>
+                <span class="muted">Votre référence suffit à l'entrée, retrouvez-la dans « Mes billets ».</span>
+              </div>
+            </li>
+            <li>
+              <g-icon name="clock" [size]="20" />
+              <div>
+                <strong>30 minutes pour payer</strong>
+                <span class="muted">Vos places sont bloquées le temps de finaliser le paiement.</span>
+              </div>
+            </li>
+            <li>
+              <g-icon name="refresh" [size]="20" />
+              <div>
+                <strong>Annulation remboursée</strong>
+                <span class="muted">Annulez depuis votre billet, le remboursement est automatique.</span>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <section class="admin" aria-label="Espace organisateur">
+          <p class="eyebrow">Espace organisateur</p>
+          <div class="admin-actions">
+            @if (!confirmingDelete()) {
+              <a class="btn" [routerLink]="['/evenements', e.id, 'modifier']">
+                <g-icon name="edit" [size]="16" />
+                Modifier
+              </a>
+              <button type="button" class="btn btn-danger" (click)="confirmingDelete.set(true)">
+                <g-icon name="trash" [size]="16" />
+                Supprimer
+              </button>
+            } @else {
+              <p class="confirm">Supprimer définitivement « {{ e.title }} » ?</p>
+              <button type="button" class="btn btn-danger" [disabled]="deleting()" (click)="delete(e.id)">
+                {{ deleting() ? 'Suppression…' : 'Oui, supprimer' }}
+              </button>
+              <button type="button" class="btn btn-ghost" (click)="confirmingDelete.set(false)">Annuler</button>
+            }
+          </div>
+          @if (deleteError()) {
+            <p class="notice is-error" role="alert">
+              <g-icon name="alert" [size]="18" />
+              La suppression a échoué. Réessayez.
+            </p>
+          }
+        </section>
       </div>
 
-      <g-booking-panel [eventId]="e.id" [unitPrice]="e.priceFrom" [past]="isPast(e.startsAt)" />
-    </section>
+      <aside id="reserver" class="side">
+        <div class="booking-card glass">
+          <g-booking-panel [eventId]="e.id" [unitPrice]="e.priceFrom" [past]="isPast()" />
+        </div>
+      </aside>
+    </div>
 
-    @if (e.description) {
-      <section class="description glass" aria-labelledby="about">
-        <h2 id="about">À propos</h2>
-        <p>{{ e.description }}</p>
-      </section>
+    @if (!isPast()) {
+      <div class="mobile-cta">
+        <div>
+          <span class="muted">À partir de</span>
+          <strong>{{ e.priceFrom | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
+        </div>
+        <a class="btn btn-primary" href="#reserver">
+          <g-icon name="ticket" [size]="18" />
+          Réserver
+        </a>
+      </div>
     }
-
-    <section class="admin glass" aria-label="Gestion de l'événement">
-      @if (!confirmingDelete()) {
-        <a class="btn" [routerLink]="['/evenements', e.id, 'modifier']">Modifier</a>
-        <button type="button" class="btn btn-danger" (click)="confirmingDelete.set(true)">Supprimer</button>
-      } @else {
-        <p>Supprimer définitivement « {{ e.title }} » ?</p>
-        <button type="button" class="btn btn-danger" [disabled]="deleting()" (click)="delete(e.id)">
-          {{ deleting() ? 'Suppression…' : 'Oui, supprimer' }}
-        </button>
-        <button type="button" class="btn" (click)="confirmingDelete.set(false)">Annuler</button>
-      }
-      @if (deleteError()) {
-        <p class="field-error" role="alert">La suppression a échoué. Réessayez.</p>
-      }
-    </section>
   </article>
 } @else {
-  <div class="loading glass" aria-busy="true">
+  <div class="loading" aria-busy="true">
+    <div class="shimmer hero-skeleton"></div>
     <span class="visually-hidden">Chargement de l'événement…</span>
   </div>
 }

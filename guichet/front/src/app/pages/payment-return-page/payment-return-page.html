@@ -1,30 +1,69 @@
-<section class="panel glass" aria-live="polite">
+<section class="panel glass" [attr.data-step]="step()" aria-live="polite">
+  @if (step() === 'confirmed') {
+    <div class="confetti" aria-hidden="true">
+      @for (piece of confetti; track piece.id) {
+        <span [style.--x]="piece.x" [style.--d]="piece.delay" [style.--r]="piece.rotate" [style.--s]="piece.size"></span>
+      }
+    </div>
+  }
+
+  <div class="badge" aria-hidden="true">
+    @switch (step()) {
+      @case ('checking') {
+        <span class="loader"></span>
+      }
+      @case ('confirmed') {
+        <svg viewBox="0 0 52 52" class="draw">
+          <circle cx="26" cy="26" r="24" />
+          <path d="m15 27 7 7 15-16" />
+        </svg>
+      }
+      @case ('processing') {
+        <g-icon name="clock" [size]="40" />
+      }
+      @case ('failed') {
+        <g-icon name="x" [size]="40" />
+      }
+      @default {
+        <g-icon name="alert" [size]="40" />
+      }
+    }
+  </div>
+
   @switch (step()) {
     @case ('checking') {
-      <span class="spinner" aria-hidden="true"></span>
-      <h1>Vérification du paiement…</h1>
-      <p class="muted">Ne fermez pas cette page.</p>
+      <p class="eyebrow">Paiement</p>
+      <h1>Vérification en cours…</h1>
+      <p class="muted">Nous confirmons votre paiement auprès de Stripe. Ne fermez pas cette page.</p>
+      <ol class="steps">
+        <li class="done">Paiement transmis</li>
+        <li class="active">Vérification</li>
+        <li>Billet émis</li>
+      </ol>
     }
     @case ('confirmed') {
-      <span class="icon" aria-hidden="true">✓</span>
-      <h1>Paiement reçu, réservation confirmée</h1>
-      <p class="muted">Un reçu Stripe vous est envoyé par e-mail.</p>
-      <a class="btn btn-primary" [routerLink]="['/reservations', ref()]">Voir mon billet</a>
+      <p class="eyebrow">C'est réservé</p>
+      <h1 class="display big">À vous la scène&nbsp;!</h1>
+      <p class="muted">Paiement reçu, réservation confirmée. Un reçu Stripe vous est envoyé par e-mail.</p>
+      <a class="btn btn-primary btn-lg" [routerLink]="['/reservations', ref()]">
+        <g-icon name="ticket" [size]="18" />
+        Voir mon billet
+      </a>
     }
     @case ('processing') {
-      <span class="icon" aria-hidden="true">…</span>
+      <p class="eyebrow">Presque fini</p>
       <h1>Paiement en cours de traitement</h1>
       <p class="muted">Votre réservation sera confirmée dans quelques instants.</p>
       <a class="btn btn-primary" [routerLink]="['/reservations', ref()]">Voir ma réservation</a>
     }
     @case ('failed') {
-      <span class="icon" aria-hidden="true">×</span>
+      <p class="eyebrow">Paiement</p>
       <h1>Paiement non abouti</h1>
       <p class="muted">Le délai de paiement est dépassé ou la réservation a été annulée. Aucun montant n'a été débité.</p>
-      <a class="btn" routerLink="/">Retour au catalogue</a>
+      <a class="btn" routerLink="/">Retour à la programmation</a>
     }
     @default {
-      <span class="icon" aria-hidden="true">!</span>
+      <p class="eyebrow">Paiement</p>
       <h1>Impossible de vérifier le paiement</h1>
       <p class="muted">{{ message() }}</p>
       @if (ref()) {

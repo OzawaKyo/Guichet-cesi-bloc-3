@@ -37,5 +37,9 @@ export const routes: Routes = [
     title: 'Guichet — Paiement',
     loadComponent: () => import('./pages/payment-return-page/payment-return-page').then((m) => m.PaymentReturnPage),
   },
-  { path: '**', redirectTo: '' },
+  {
+    path: '**',
+    title: 'Guichet — Page introuvable',
+    loadComponent: () => import('./pages/not-found-page/not-found-page').then((m) => m.NotFoundPage),
+  },
 ];

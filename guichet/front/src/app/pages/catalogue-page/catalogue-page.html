@@ -1,35 +1,122 @@
 <section class="hero">
-  <p class="eyebrow">Billetterie · Concerts &amp; événements</p>
-  <h1>Le catalogue</h1>
-  <p class="lead">Concerts, festivals, spectacles : trouvez la prochaine date à ne pas manquer.</p>
-</section>
-
-<section class="filters glass" aria-label="Filtres de recherche">
-  <div class="field search">
-    <label for="search">Rechercher</label>
-    <input
-      id="search"
-      class="input"
-      type="search"
-      placeholder="Titre ou artiste…"
-      autocomplete="off"
-      [value]="query()"
-      (input)="onQuery($any($event.target).value)"
-    />
+  <div class="hero-text">
+    <p class="eyebrow">Billetterie · Concerts, festivals &amp; spectacles</p>
+    <h1 class="display headline">
+      <span class="line">Ce soir,</span>
+      <span class="line outline-text">on sort.</span>
+    </h1>
+    <p class="lead">
+      Des salles mythiques aux scènes de plein air : réservez en quelques secondes, payez en toute sécurité,
+      gardez votre billet sur vous.
+    </p>
   </div>
 
-  <div class="field city">
-    <label for="city">Ville</label>
-    <select id="city" class="input" [value]="city()" (change)="selectCity($any($event.target).value)">
-      <option value="">Toutes les villes</option>
-      @for (c of cities.value(); track c) {
-        <option [value]="c">{{ c }}</option>
+  <dl class="stats">
+    <div>
+      <dt>Événements</dt>
+      <dd>{{ results.hasValue() && !hasFilters() ? results.value().totalElements : '—' }}</dd>
+    </div>
+    <div>
+      <dt>Villes</dt>
+      <dd>{{ cities.value().length || '—' }}</dd>
+    </div>
+    <div>
+      <dt>Univers</dt>
+      <dd>{{ categories.value().length || '—' }}</dd>
+    </div>
+  </dl>
+</section>
+
+@if (ticker().length) {
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      @for (round of tickerRounds; track round) {
+        @for (item of ticker(); track $index) {
+          <span class="ticker-item">{{ item }}</span>
+          <span class="ticker-sep">✦</span>
+        }
       }
-    </select>
+    </div>
+  </div>
+}
+
+@if (spotlight(); as s) {
+  <section class="spotlight" aria-labelledby="spotlight-title">
+    <a class="spotlight-card" [routerLink]="['/evenements', s.id]">
+      <g-poster
+        class="spotlight-poster"
+        [seed]="s.id"
+        [category]="s.category"
+        [word]="s.categoryLabel"
+        [style.view-transition-name]="'poster-' + s.id"
+      />
+
+      <div class="spotlight-body">
+        <p class="chip chip-solid">À la une · prochaine date</p>
+        <h2 id="spotlight-title" class="spotlight-title">{{ s.title }}</h2>
+        @if (s.artist && s.artist !== s.title) {
+          <p class="spotlight-artist">{{ s.artist }}</p>
+        }
+
+        <p class="spotlight-meta">
+          <span><g-icon name="calendar" [size]="16" /> {{ s.startsAt | date: "EEEE d MMMM 'à' HH:mm" }}</span>
+          <span><g-icon name="pin" [size]="16" /> {{ s.venue.name }}, {{ s.venue.city }}</span>
+        </p>
+
+        @if (countdown(); as c) {
+          <div class="countdown" role="timer" aria-label="Temps restant avant l'événement">
+            <div><strong>{{ c.days }}</strong><span>jours</span></div>
+            <div><strong>{{ c.hours }}</strong><span>heures</span></div>
+            <div><strong>{{ c.minutes }}</strong><span>min</span></div>
+            <div><strong>{{ c.seconds }}</strong><span>s</span></div>
+          </div>
+        }
+
+        <span class="btn btn-primary btn-lg spotlight-cta">
+          Réserver dès {{ s.priceFrom | currency: 'EUR' : 'symbol' : '1.0-2' }}
+          <g-icon class="icon-nudge" name="arrow-right" [size]="18" />
+        </span>
+      </div>
+    </a>
+  </section>
+}
+
+<section class="toolbar" aria-label="Filtres de recherche">
+  <div class="search">
+    <label for="search" class="visually-hidden">Rechercher un événement</label>
+    <div class="input-icon">
+      <g-icon name="search" [size]="18" />
+      <input
+        #searchInput
+        id="search"
+        class="input"
+        type="search"
+        placeholder="Un artiste, un spectacle, une salle…"
+        autocomplete="off"
+        aria-keyshortcuts="/"
+        [value]="query()"
+        (input)="onQuery($any($event.target).value)"
+      />
+      <kbd class="kbd" aria-hidden="true">/</kbd>
+    </div>
+  </div>
+
+  <div class="city">
+    <label for="city" class="visually-hidden">Ville</label>
+    <div class="input-icon">
+      <g-icon name="pin" [size]="18" />
+      <select id="city" class="input" [value]="city()" (change)="selectCity($any($event.target).value)">
+        <option value="">Toutes les villes</option>
+        @for (c of cities.value(); track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+    </div>
   </div>
 
   <div class="categories" role="group" aria-label="Catégorie">
     <button type="button" class="pill" [class.active]="!category()" [attr.aria-pressed]="!category()" (click)="selectCategory('')">
+      <g-icon name="sparkle" [size]="15" />
       Tout
     </button>
     @for (cat of categories.value(); track cat.code) {
@@ -40,30 +127,44 @@
         [attr.aria-pressed]="category() === cat.code"
         (click)="selectCategory(cat.code)"
       >
+        <g-icon [name]="cat.code" [size]="15" />
         {{ cat.label }}
       </button>
     }
   </div>
 </section>
 
-<section class="results" aria-labelledby="results-title">
+<section id="resultats" class="results" aria-labelledby="results-title">
   <div class="results-head">
-    <h2 id="results-title">À venir</h2>
+    <h2 id="results-title">{{ hasFilters() ? 'Résultats' : 'Toute la programmation' }}</h2>
     <p class="count" aria-live="polite">
       @if (results.hasValue()) {
         {{ results.value().totalElements }} événement{{ results.value().totalElements > 1 ? 's' : '' }}
+      }
+      @if (hasFilters()) {
+        <button type="button" class="btn btn-ghost reset" (click)="reset()">
+          <g-icon name="x" [size]="15" />
+          Effacer les filtres
+        </button>
       }
     </p>
   </div>
 
   @if (results.error()) {
-    <div class="state glass" role="alert">
-      <p>Le catalogue est momentanément indisponible.</p>
-      <button type="button" class="btn" (click)="results.reload()">Réessayer</button>
+    <div class="empty-state glass" role="alert">
+      <span class="empty-mark"><g-icon name="alert" [size]="28" /></span>
+      <h2>Le catalogue fait une pause</h2>
+      <p>Le service catalogue ne répond pas pour le moment.</p>
+      <button type="button" class="btn" (click)="results.reload()">
+        <g-icon name="refresh" [size]="16" />
+        Réessayer
+      </button>
     </div>
   } @else if (results.hasValue() && results.value().content.length === 0) {
-    <div class="state glass">
-      <p>Aucun événement ne correspond à votre recherche.</p>
+    <div class="empty-state glass">
+      <span class="empty-mark"><g-icon name="search" [size]="28" /></span>
+      <h2>Rien à l'affiche</h2>
+      <p>Aucun événement ne correspond à votre recherche. Essayez une autre ville ou une autre catégorie.</p>
       @if (hasFilters()) {
         <button type="button" class="btn" (click)="reset()">Effacer les filtres</button>
       }
@@ -71,25 +172,36 @@
   } @else {
     <ul class="grid" [attr.aria-busy]="results.isLoading()">
       @if (results.hasValue()) {
-        @for (event of results.value().content; track event.id) {
-          <li><g-event-card [event]="event" /></li>
+        @for (event of gridEvents(); track event.id; let i = $index) {
+          <li class="reveal" [style.--i]="i"><g-event-card [event]="event" /></li>
         }
       } @else {
         @for (s of skeletons; track s) {
-          <li class="skeleton glass" aria-hidden="true"></li>
+          <li class="skeleton shimmer" aria-hidden="true"></li>
         }
       }
     </ul>
 
-    @if (results.hasValue() && results.value().totalPages > 1) {
-      @let p = results.value();
+    @if (pages().length > 1) {
+      @let p = results.value()!;
       <nav class="pager" aria-label="Pagination">
-        <button type="button" class="btn" [disabled]="p.page === 0" (click)="goTo(p.page - 1)">
-          <span aria-hidden="true">←</span> Précédent
+        <button type="button" class="btn btn-icon" [disabled]="p.page === 0" (click)="goTo(p.page - 1)" aria-label="Page précédente">
+          <g-icon name="arrow-left" [size]="18" />
         </button>
-        <span class="page-info">Page {{ p.page + 1 }} / {{ p.totalPages }}</span>
-        <button type="button" class="btn" [disabled]="p.page + 1 >= p.totalPages" (click)="goTo(p.page + 1)">
-          Suivant <span aria-hidden="true">→</span>
+        @for (n of pages(); track n) {
+          <button
+            type="button"
+            class="page"
+            [class.current]="n === p.page"
+            [attr.aria-current]="n === p.page ? 'page' : null"
+            [attr.aria-label]="'Page ' + (n + 1)"
+            (click)="goTo(n)"
+          >
+            {{ n + 1 }}
+          </button>
+        }
+        <button type="button" class="btn btn-icon" [disabled]="p.page + 1 >= p.totalPages" (click)="goTo(p.page + 1)" aria-label="Page suivante">
+          <g-icon name="arrow-right" [size]="18" />
         </button>
       </nav>
     }
