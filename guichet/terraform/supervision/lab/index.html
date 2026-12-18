@@ -239,12 +239,12 @@ details.data th:first-child, details.data td:first-child { text-align: left; col
       <details class="help">
         <summary class="info" aria-label="Aide : comment lire les indicateurs">?</summary>
         <dl class="help-body card">
-          <dt>SLI</dt><dd>L'indicateur mesuré pour chaque service.</dd>
+          <dt>SLI</dt><dd>Minutes où le service avait un pod prêt × requêtes réussies. Un service arrêté compte en panne.</dd>
           <dt>SLO</dt><dd>L'objectif interne, sur 30 jours glissants.</dd>
           <dt>SLA</dt><dd>L'engagement client, commun à tous ; en dessous, pénalités.</dd>
           <dt>Budget</dt><dd>Erreurs encore tolérées par le SLO. À 0 %, gel des mises en production.</dd>
           <dt>Conso.</dt><dd>Vitesse de consommation du budget sur 1 h (×1 = rythme prévu).</dd>
-          <dt>Volume</dt><dd>Seules les 5xx comptent : un SLI sur peu de requêtes est peu significatif.</dd>
+          <dt>Volume</dt><dd>Seules les 5xx sont des erreurs (pas les 4xx) : un SLI sur peu de requêtes est peu significatif.</dd>
           <dt>┆</dt><dd>Sur les graphiques, les traits pointillés marquent vos actions.</dd>
         </dl>
       </details>

@@ -2,6 +2,10 @@ global:
   scrape_interval: ${scrape_interval}
   evaluation_interval: ${scrape_interval}
 
+# Règles d'enregistrement (rules.tf) : disponibilité minute par minute de chaque service.
+rule_files:
+  - /etc/prometheus/rules.yml
+
 scrape_configs:
   # Prometheus lui-même.
   - job_name: prometheus

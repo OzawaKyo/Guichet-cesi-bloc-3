@@ -94,6 +94,7 @@ resource "kubernetes_config_map_v1" "prometheus" {
 
   data = {
     "prometheus.yml" = local.prometheus_config
+    "rules.yml"      = local.prometheus_rules
   }
 }
 
@@ -142,7 +143,7 @@ resource "kubernetes_deployment_v1" "prometheus" {
         labels = merge(local.common_labels, local.prometheus_labels)
         annotations = {
           # Redémarre Prometheus quand la configuration change.
-          "supervision/config-sha" = sha256(local.prometheus_config)
+          "supervision/config-sha" = sha256("${local.prometheus_config}${local.prometheus_rules}")
         }
       }
 

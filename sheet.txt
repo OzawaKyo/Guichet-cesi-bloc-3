@@ -119,6 +119,12 @@ Sans trafic : « Aucun trafic » (gris), pas un faux 100 %. Le volume mesuré es
 Réglages : guichet/terraform/supervision/variables.tf (slo_services, sla_availability,
            slo_window_days) ; rétention Prometheus 35 j
 
+=== GUICHET : SLI = minutes servies × requêtes réussies (supervision/rules.tf) ===
+# Règle Prometheus guichet:pod_ready:minute{service} : 1 si au moins un pod prêt dans la
+# minute, 0 sinon (service arrêté compris). SLI = moyenne de ces minutes × part sans 5xx.
+# Sans ça, un service arrêté ne publie plus de métriques et son SLI ne baisse pas.
+# Historique à partir du déploiement de la règle (pas de rattrapage du passé).
+
 === GUICHET : labo de pannes (supervision/lab.tf) ===
 # Salle de contrôle (page web, hors Grafana) : http://172.16.119.10:30092
 #   (lien aussi en haut du dashboard Grafana « Guichet — SLO »)

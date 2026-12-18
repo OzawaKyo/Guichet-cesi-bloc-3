@@ -1,12 +1,15 @@
 # Tableau de bord « Guichet — SLO » : un SLI par service, chacun lié au parcours utilisateur
 # qu'il protège, avec son SLO (objectif interne) et le SLA commun (engagement client).
 #
-#   Front        : sondes readiness réussies (nginx statique, sans métriques applicatives)
-#   Catalogue    : requêtes sans 5xx + lectures (GET) servies sous le seuil
-#   Réservation  : requêtes sans 5xx + création de réservation servie sous le seuil
-#   Paiement     : requêtes sans 5xx + ouverture du paiement Stripe servie sous le seuil
-#   Kafka        : messages publiés et consommés sans erreur (confirmation après paiement)
-#   Notification : tentatives d'envoi de mail acceptées par le serveur SMTP
+#   Front        : minutes avec au moins un pod prêt (nginx statique, sans métriques applicatives)
+#   Catalogue    : minutes servies × requêtes sans 5xx + lectures (GET) servies sous le seuil
+#   Réservation  : minutes servies × requêtes sans 5xx + création de réservation sous le seuil
+#   Paiement     : minutes servies × requêtes sans 5xx + ouverture du paiement Stripe sous le seuil
+#   Kafka        : minutes servies × messages publiés et consommés sans erreur
+#   Notification : minutes servies × tentatives d'envoi acceptées par le serveur SMTP
+#
+# « Minutes servies » (rules.tf) : part des minutes où au moins un pod du service était prêt.
+# Sans elle, un service ARRÊTÉ ne publie plus de métriques et son SLI ne bougerait pas.
 #
 # Les requêtes /actuator (sondes, Prometheus) sont exclues : seul le trafic utilisateur compte.
 # Les 4xx (saisie invalide, complet, introuvable…) ne sont pas des pannes : seules les 5xx
@@ -71,13 +74,12 @@ locals {
   # --- Front : sondes readiness ----------------------------------------------------
   # Une minute est « servie » si au moins un pod front a réussi sa sonde readiness.
   # Un pod en démarrage n'est pas une panne tant qu'un autre répond : c'est ce que voit l'utilisateur.
-  front_ok      = "prober_probe_total{namespace=\"guichet-front\", probe_type=\"Readiness\", result=\"successful\"}"
-  front_minutes = "(max(increase(${local.front_ok}[2m])) > bool 0)"
+  front_ok = "prober_probe_total{namespace=\"guichet-front\", probe_type=\"Readiness\", result=\"successful\"}"
   front = {
     slo     = var.slo_services.front.availability / 100
     slo_pct = var.slo_services.front.availability
-    sli     = { for w in [local.window, "1h"] : w => "avg_over_time(${local.front_minutes}[${w}:1m])" }
-    volume  = "count_over_time(${local.front_minutes}[${local.window}:1m])"
+    sli     = local.uptime.front
+    volume  = "max(count_over_time(guichet:pod_ready:minute{service=\"front\"}[${local.window}]))"
     ready   = "count(increase(${local.front_ok}[1m]) > 0) or vector(0)"
   }
 
@@ -118,14 +120,36 @@ locals {
     ]
   }
 
+  # --- SLI combinés ---------------------------------------------------------------------------
+  # Minutes servies (règle guichet:pod_ready:minute) × part de requêtes / messages réussis.
+  # Une partie sans donnée compte pour 1 ; sans aucune des deux : pas de SLI (« Aucun trafic »).
+  uptime = {
+    for k in keys(local.availability_targets) : k => {
+      for w in [local.window, "1h"] : w => "max(avg_over_time(guichet:pod_ready:minute{service=\"${k}\"}[${w}]))"
+    }
+  }
+  success = merge(
+    { for k, h in local.http : k => { for w, e in h.err : w => "(1 - ${e})" } },
+    { kafka = { for w, e in local.kafka.err : w => "(1 - ${e})" } },
+    { notification = { for w, e in local.notif.err : w => "(1 - ${e})" } },
+  )
+  sli = merge(
+    { front = local.uptime.front },
+    {
+      for k, ok in local.success : k => {
+        for w in [local.window, "1h"] : w => "(((${local.uptime[k][w]}) or vector(1)) * (${ok[w]} or vector(1)) and on() ((${local.uptime[k][w]}) or ${ok[w]}))"
+      }
+    },
+  )
+
   # SLI de disponibilité (fenêtre SLO) de chaque service, dans l'ordre d'affichage.
   overview = [
     { name = "Front", slo = local.front.slo, sli = local.front.sli[local.window] },
-    { name = "Catalogue", slo = local.http.catalogue.slo, sli = "1 - ${local.http.catalogue.err[local.window]}" },
-    { name = "Réservation", slo = local.http.reservation.slo, sli = "1 - ${local.http.reservation.err[local.window]}" },
-    { name = "Paiement", slo = local.http.payment.slo, sli = "1 - ${local.http.payment.err[local.window]}" },
-    { name = "Kafka", slo = local.kafka.slo, sli = "1 - ${local.kafka.err[local.window]}" },
-    { name = "Notification", slo = local.notif.slo, sli = "1 - ${local.notif.err[local.window]}" },
+    { name = "Catalogue", slo = local.http.catalogue.slo, sli = local.sli.catalogue[local.window] },
+    { name = "Réservation", slo = local.http.reservation.slo, sli = local.sli.reservation[local.window] },
+    { name = "Paiement", slo = local.http.payment.slo, sli = local.sli.payment[local.window] },
+    { name = "Kafka", slo = local.kafka.slo, sli = local.sli.kafka[local.window] },
+    { name = "Notification", slo = local.notif.slo, sli = local.sli.notification[local.window] },
   ]
 
   # --- Mise en forme ---------------------------------------------------------------------
@@ -283,18 +307,18 @@ locals {
       },
       {
         type        = "stat", title = "Disponibilité", datasource = local.ds
-        description = "Requêtes sans erreur serveur (5xx) sur ${var.slo_window_days} jours. ${local.http[k].why}"
+        description = "Minutes où au moins un pod était prêt × requêtes sans erreur serveur (5xx), sur ${var.slo_window_days} jours. ${local.http[k].why}"
         gridPos     = { x = 0, y = 24 + i * 9, w = 4, h = 4 }
         fieldConfig = { defaults = { unit = "percentunit", decimals = 3, thresholds = local.avail_thresholds[k], noValue = "Aucun trafic", mappings = [{ type = "special", options = { match = "null+nan", result = { text = "Aucun trafic", color = "#6e7079", index = 0 } } }] }, overrides = [] }
         options     = local.stat_options
-        targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = "1 - ${local.http[k].err[local.window]}" }]
+        targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = local.sli[k][local.window] }]
       },
       {
         type        = "stat", title = "Budget restant", datasource = local.ds
         gridPos     = { x = 4, y = 24 + i * 9, w = 4, h = 4 }
         fieldConfig = { defaults = { unit = "percentunit", decimals = 1, thresholds = local.budget_thresholds, noValue = "—", mappings = [{ type = "special", options = { match = "null+nan", result = { text = "—", color = "#6e7079", index = 0 } } }] }, overrides = [] }
         options     = local.stat_options
-        targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = "1 - ${local.http[k].err[local.window]} / ${1 - local.http[k].slo}" }]
+        targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = "1 - (1 - ${local.sli[k][local.window]}) / ${1 - local.http[k].slo}" }]
       },
       {
         type        = "stat", title = "${local.http[k].lat_scope} < ${local.http[k].lat_label}", datasource = local.ds
@@ -332,7 +356,7 @@ locals {
         }
         options = local.ts_options
         targets = [
-          { refId = "A", datasource = local.ds, expr = "1 - ${local.http[k].err["1h"]}", legendFormat = "Disponibilité" },
+          { refId = "A", datasource = local.ds, expr = local.sli[k]["1h"], legendFormat = "Disponibilité" },
           { refId = "B", datasource = local.ds, expr = local.http[k].latency["1h"], legendFormat = "Latence" },
           { refId = "C", datasource = local.ds, expr = "vector(${local.http[k].slo})", legendFormat = "SLO disponibilité" },
           { refId = "D", datasource = local.ds, expr = "vector(${local.http[k].lat_target})", legendFormat = "SLO latence" },
@@ -350,14 +374,14 @@ locals {
       gridPos     = { x = 0, y = 51, w = 4, h = 4 }
       fieldConfig = { defaults = { unit = "percentunit", decimals = 3, thresholds = local.avail_thresholds.kafka, noValue = "Aucun message", mappings = [{ type = "special", options = { match = "null+nan", result = { text = "Aucun message", color = "#6e7079", index = 0 } } }] }, overrides = [] }
       options     = local.stat_options
-      targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = "1 - ${local.kafka.err[local.window]}" }]
+      targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = local.sli.kafka[local.window] }]
     },
     {
       type        = "stat", title = "Budget restant", datasource = local.ds
       gridPos     = { x = 4, y = 51, w = 4, h = 4 }
       fieldConfig = { defaults = { unit = "percentunit", decimals = 1, thresholds = local.budget_thresholds, noValue = "—", mappings = [{ type = "special", options = { match = "null+nan", result = { text = "—", color = "#6e7079", index = 0 } } }] }, overrides = [] }
       options     = local.stat_options
-      targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = "1 - ${local.kafka.err[local.window]} / ${1 - local.kafka.slo}" }]
+      targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = "1 - (1 - ${local.sli.kafka[local.window]}) / ${1 - local.kafka.slo}" }]
     },
     {
       type        = "stat", title = "Retard actuel (messages)", datasource = local.ds
@@ -400,14 +424,14 @@ locals {
       gridPos     = { x = 0, y = 60, w = 4, h = 4 }
       fieldConfig = { defaults = { unit = "percentunit", decimals = 3, thresholds = local.avail_thresholds.notification, noValue = "Aucun mail", mappings = [{ type = "special", options = { match = "null+nan", result = { text = "Aucun mail", color = "#6e7079", index = 0 } } }] }, overrides = [] }
       options     = local.stat_options
-      targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = "1 - ${local.notif.err[local.window]}" }]
+      targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = local.sli.notification[local.window] }]
     },
     {
       type        = "stat", title = "Budget restant", datasource = local.ds
       gridPos     = { x = 4, y = 60, w = 4, h = 4 }
       fieldConfig = { defaults = { unit = "percentunit", decimals = 1, thresholds = local.budget_thresholds, noValue = "—", mappings = [{ type = "special", options = { match = "null+nan", result = { text = "—", color = "#6e7079", index = 0 } } }] }, overrides = [] }
       options     = local.stat_options
-      targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = "1 - ${local.notif.err[local.window]} / ${1 - local.notif.slo}" }]
+      targets     = [{ refId = "A", datasource = local.ds, instant = true, expr = "1 - (1 - ${local.sli.notification[local.window]}) / ${1 - local.notif.slo}" }]
     },
     {
       type        = "stat", title = "Mails envoyés", datasource = local.ds
@@ -455,11 +479,11 @@ locals {
 
   # Alertes : y = 68
   burn = merge(
-    { for k, s in local.http : s.title => "${s.err["1h"]} / ${1 - s.slo}" },
+    { for k, s in local.http : s.title => "(1 - ${local.sli[k]["1h"]}) / ${1 - s.slo}" },
     {
       "Front"        = "(1 - ${local.front.sli["1h"]}) / ${1 - local.front.slo}"
-      "Kafka"        = "${local.kafka.err["1h"]} / ${1 - local.kafka.slo}"
-      "Notification" = "${local.notif.err["1h"]} / ${1 - local.notif.slo}"
+      "Kafka"        = "(1 - ${local.sli.kafka["1h"]}) / ${1 - local.kafka.slo}"
+      "Notification" = "(1 - ${local.sli.notification["1h"]}) / ${1 - local.notif.slo}"
     },
   )
   alert_panels = [

@@ -52,14 +52,14 @@ locals {
     services = concat(
       [{
         id     = "front", name = "Front", journey = "Afficher le site"
-        why    = "Le site est servi par nginx (sans métriques applicatives) : une minute compte comme disponible si au moins un pod front passe sa sonde readiness."
+        why    = "Part des minutes où au moins un pod front (nginx) passe sa sonde readiness."
         slo    = local.front.slo, sli = local.front.sli[local.window], sli_1h = local.front.sli["1h"]
         volume = local.front.volume, volume_unit = "minutes mesurées", latency = null
         extras = [{ label = "Pods prêts", expr = local.front.ready, unit = "count" }]
       }],
       [for k in ["catalogue", "reservation", "payment"] : {
         id     = k, name = local.http[k].title, journey = local.http[k].journey, why = local.http[k].why
-        slo    = local.http[k].slo, sli = "1 - ${local.http[k].err[local.window]}", sli_1h = "1 - ${local.http[k].err["1h"]}"
+        slo    = local.http[k].slo, sli = local.sli[k][local.window], sli_1h = local.sli[k]["1h"]
         volume = local.http[k].volume, volume_unit = "requêtes"
         latency = {
           label = "${local.http[k].lat_scope} < ${local.http[k].lat_label}", target = local.http[k].lat_target
@@ -70,14 +70,14 @@ locals {
       [{
         id     = "kafka", name = "Kafka", journey = "Confirmer après paiement"
         why    = "Réservation et paiement s'échangent leurs événements par Kafka : un message en échec, c'est une confirmation qui n'arrive pas."
-        slo    = local.kafka.slo, sli = "1 - ${local.kafka.err[local.window]}", sli_1h = "1 - ${local.kafka.err["1h"]}"
+        slo    = local.kafka.slo, sli = local.sli.kafka[local.window], sli_1h = local.sli.kafka["1h"]
         volume = local.kafka.volume, volume_unit = "messages", latency = null
         extras = [{ label = "Retard actuel", expr = local.kafka.lag_now, unit = "messages" }]
       }],
       [{
         id     = "notification", name = "Notification", journey = "Recevoir ses billets par mail"
         why    = "Part des tentatives d'envoi acceptées par le serveur SMTP (Mailpit dans le cluster)."
-        slo    = local.notif.slo, sli = "1 - ${local.notif.err[local.window]}", sli_1h = "1 - ${local.notif.err["1h"]}"
+        slo    = local.notif.slo, sli = local.sli.notification[local.window], sli_1h = local.sli.notification["1h"]
         volume = local.notif.sent, volume_unit = "mails envoyés", latency = null
         extras = [{ label = "Mails en échec", expr = "${local.notif.failed} or vector(0)", unit = "count" }]
       }],
