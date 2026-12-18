@@ -172,3 +172,39 @@ variable "slo_window_days" {
   type        = number
   default     = 30
 }
+
+# --- Labo de pannes (lab.tf) ---
+variable "lab_enabled" {
+  description = "Déploie le labo de pannes (salle de contrôle web : couper/démarrer, trafic simulé, graphiques)"
+  type        = bool
+  default     = true
+}
+
+variable "lab_node_port" {
+  description = "NodePort de la salle de contrôle du labo"
+  type        = number
+  default     = 30092
+}
+
+variable "lab_image" {
+  description = "Image Python officielle qui exécute le script du labo"
+  type        = string
+  default     = "python:3.13-alpine"
+}
+
+variable "lab_traffic_enabled" {
+  description = "Trafic simulé actif au démarrage (modifiable ensuite dans la page)"
+  type        = bool
+  default     = true
+}
+
+variable "lab_traffic_rate" {
+  description = "Requêtes par seconde et par sonde au démarrage"
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.lab_traffic_rate >= 0.2 && var.lab_traffic_rate <= 20
+    error_message = "lab_traffic_rate doit être entre 0.2 et 20."
+  }
+}

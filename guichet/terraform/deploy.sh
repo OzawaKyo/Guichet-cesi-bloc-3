@@ -156,5 +156,6 @@ echo
 echo "Front      : http://172.16.119.11:30080"
 echo "Prometheus : http://172.16.119.10:30090"
 echo "Mailpit    : http://172.16.119.10:30085  (mails envoyés par le service notification)"
+echo "Pannes     : http://172.16.119.10:30092  (salle de contrôle : couper / démarrer)"
 echo "Grafana    : http://172.16.119.10:30091  (admin / mot de passe :"
 echo "             terraform -chdir=${HERE}/supervision output -raw grafana_admin_password)"

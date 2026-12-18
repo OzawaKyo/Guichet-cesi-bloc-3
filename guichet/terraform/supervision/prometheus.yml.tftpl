@@ -81,6 +81,14 @@ scrape_configs:
       - source_labels: [__meta_kubernetes_pod_node_name]
         target_label: node
 
+%{ if lab_enabled ~}
+  # Labo de pannes : collecte rapprochée pour voir les pannes en direct.
+  - job_name: guichet-lab
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["guichet-lab.${namespace}.svc:8080"]
+
+%{ endif ~}
   # Tous les pods annotés prometheus.io/scrape=true (services Guichet…).
   - job_name: kubernetes-pods
     kubernetes_sd_configs:

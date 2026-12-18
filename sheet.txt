@@ -118,3 +118,23 @@ Budget d'erreur = 1 - (1 - SLI) / (1 - SLO) ; burn rate > 14,4 sur 1 h = alerte
 Sans trafic : « Aucun trafic » (gris), pas un faux 100 %. Le volume mesuré est affiché à côté.
 Réglages : guichet/terraform/supervision/variables.tf (slo_services, sla_availability,
            slo_window_days) ; rétention Prometheus 35 j
+
+=== GUICHET : labo de pannes (supervision/lab.tf) ===
+# Salle de contrôle (page web, hors Grafana) : http://172.16.119.10:30092
+#   (lien aussi en haut du dashboard Grafana « Guichet — SLO »)
+# Page servie par supervision/lab/chaos_lab.py + lab/index.html (Python standard, ConfigMap).
+# Boutons Couper / Démarrer / ↻ (redémarrage progressif) pour : front, catalogue(+base),
+# réservation(+base), paiement(+base), Kafka, notification, Mailpit.
+# Trafic simulé (case à cocher, 0,5 à 10 req/s) : sonde qui passe par le front comme un
+# visiteur -> SLI « vu du client » (guichet_lab_probe_total), collecté toutes les 5 s.
+# Graphiques 5 min à 1 h, rafraîchis toutes les 5 s ; traits pointillés = vos actions.
+# Scénarios parlants :
+#   - couper catalogue   : sonde catalogue en échec (502), plus aucune métrique côté serveur
+#                          (angle mort du SLI serveur) ; une nouvelle réservation échoue
+#   - couper payment-db  : l'API paiement répond 5xx / devient non prête
+#   - couper notification: le lag Kafka monte, puis se résorbe au redémarrage (rien de perdu)
+#   - couper mailpit + réserver : mails en échec, 5 essais puis abandon
+#   - ↻ sur une API à 2 pods : aucune erreur (rolling update)
+# Attention : un ./deploy.sh du service remet le nombre de pods de Terraform.
+# Désactiver : lab_enabled = false dans supervision/terraform.tfvars
+cd ~/Docs/cesi/dev/guichet/terraform && ./deploy.sh 0.9.1 supervision

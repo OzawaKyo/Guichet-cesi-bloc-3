@@ -19,6 +19,7 @@ locals {
   prometheus_config = templatefile("${path.module}/prometheus.yml.tftpl", {
     scrape_interval = var.scrape_interval
     namespace       = var.namespace
+    lab_enabled     = var.lab_enabled
   })
 }
 

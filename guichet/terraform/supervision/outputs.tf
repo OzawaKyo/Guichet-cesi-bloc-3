@@ -26,3 +26,8 @@ output "grafana_admin_password" {
   value       = random_password.grafana_admin.result
   sensitive   = true
 }
+
+output "lab_url" {
+  description = "Salle de contrôle (labo de pannes)"
+  value       = var.lab_enabled ? local.lab_url : null
+}

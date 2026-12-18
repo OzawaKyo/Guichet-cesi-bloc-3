@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guichet · Salle de contrôle</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #222222;
+  --line: rgba(255, 255, 255, 0.10);
+  --grid: #303030;
+  --axis: #474747;
+  --text: #efefef;
+  --text-2: #9c9c9c;
+  --focus: #ffffff;
+  /* Statuts (toujours avec icône + texte) */
+  --good: #0aac23;
+  --warning: #fbb315;
+  --serious: #f18a59;
+  --critical: #dc3c3d;
+  /* Couleur par service, identique dans tous les graphiques (palette sombre validée, ordre fixe) */
+  --c-front: #338ced;
+  --c-catalogue: #e76624;
+  --c-reservation: #00a888;
+  --c-payment: #d28e05;
+  --c-notification: #e24d8b;
+  --c-kafka: #0aac23;
+  --font: Inter, "Noto Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --mono: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* --- En-tête ------------------------------------------------------------- */
+header.top {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between;
+  padding: 14px 24px; background: rgba(11, 11, 11, 0.86); backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px;
+  background: var(--text); color: var(--bg); font-weight: 900;
+}
+.brand h1 { margin: 0; font-size: 15px; letter-spacing: 0.18em; text-transform: uppercase; }
+.brand p { margin: 0; color: var(--text-2); font-size: 12.5px; }
+.live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12.5px; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 0 rgba(10, 172, 35, 0.6); animation: ping 2s infinite; }
+.live.stale .live-dot { background: var(--critical); animation: none; }
+@keyframes ping { 70% { box-shadow: 0 0 0 7px rgba(10, 172, 35, 0); } 100% { box-shadow: 0 0 0 0 rgba(10, 172, 35, 0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+.controls-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.seg button { border: 0; background: none; padding: 5px 11px; border-radius: 7px; cursor: pointer; color: var(--text-2); font-size: 13px; }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--bg); font-weight: 700; }
+.links a { color: var(--text-2); font-size: 13px; text-decoration: none; border-bottom: 1px solid var(--axis); }
+.links a:hover { color: var(--text); }
+
+/* --- Mise en page --------------------------------------------------------- */
+.layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; padding: 20px 24px 40px; max-width: 1680px; margin: 0 auto; }
+@media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+aside { display: grid; gap: 14px; align-content: start; }
+@media (min-width: 1081px) { aside { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; padding-right: 4px; } }
+main { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+h2.section { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 -8px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-2); font-weight: 700; }
+h2.section span { letter-spacing: 0; text-transform: none; font-weight: 400; font-size: 12.5px; }
+.banner { padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(220, 60, 61, 0.5); background: rgba(220, 60, 61, 0.12); color: #ffb3b3; }
+.banner[hidden] { display: none; }
+
+/* --- Pilotage ------------------------------------------------------------- */
+.panel-title { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 12px 14px 10px; font-size: 13px; font-weight: 700; border-bottom: 1px solid var(--line); }
+.traffic { padding: 12px 14px; display: grid; gap: 10px; }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+.switch input { appearance: none; width: 38px; height: 22px; border-radius: 22px; background: var(--axis); position: relative; cursor: pointer; transition: background 0.2s; flex: none; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform 0.2s; }
+.switch input:checked { background: var(--good); }
+.switch input:checked::after { transform: translateX(16px); }
+.rate { display: flex; gap: 4px; flex-wrap: wrap; }
+.rate button { flex: 1; min-width: 44px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 7px; padding: 4px 0; cursor: pointer; font-size: 12.5px; color: var(--text-2); }
+.rate button[aria-pressed="true"] { border-color: var(--text); color: var(--text); font-weight: 700; }
+.hint { margin: 0; color: var(--text-2); font-size: 12px; }
+
+.group { padding: 10px 14px 8px; border-top: 1px solid var(--line); }
+.group:first-of-type { border-top: 0; }
+.group-head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.comp { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 6px 0; }
+.comp-name { font-size: 13px; }
+.comp-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 1px 7px 1px 5px; border-radius: 20px; background: var(--surface-2); color: var(--text); }
+.pill i { font-style: normal; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; font-size: 9px; color: #0b0b0b; }
+.pill.good i { background: var(--good); } .pill.warning i { background: var(--warning); }
+.pill.serious i { background: var(--serious); } .pill.critical i { background: var(--critical); } .pill.off i { background: var(--axis); color: var(--text); }
+.actions { display: flex; gap: 5px; }
+.btn { border: 1px solid var(--line); background: var(--surface-2); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.btn:hover:not([disabled]) { border-color: var(--text-2); }
+.btn[disabled] { opacity: 0.4; cursor: default; }
+.btn.stop { color: #ff9b9b; }
+.btn.start { color: #7ee08a; }
+.btn.icon { padding: 5px 8px; }
+.btn.busy { opacity: 0.6; cursor: progress; }
+
+.journal { list-style: none; margin: 0; padding: 6px 14px 12px; display: grid; gap: 6px; font-size: 12.5px; }
+.journal li { display: grid; grid-template-columns: 64px 1fr; gap: 8px; color: var(--text-2); }
+.journal time { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); }
+.journal b { color: var(--text); font-weight: 600; }
+.journal .empty { display: block; }
+
+/* --- Indicateurs ---------------------------------------------------------- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.kpi { padding: 14px 16px; display: grid; gap: 6px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--entity); }
+.kpi-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.kpi-name { font-weight: 700; font-size: 13px; }
+.kpi-sub { color: var(--text-2); font-size: 12px; margin-top: -4px; }
+.kpi-value { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi-value small { font-size: 14px; font-weight: 600; color: var(--text-2); margin-left: 2px; }
+.kpi-foot { display: flex; justify-content: space-between; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* --- Graphiques ----------------------------------------------------------- */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+@media (max-width: 520px) { .charts { grid-template-columns: 1fr; } }
+.charts.three { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+@media (max-width: 700px) { header.top { position: static; } }
+.chart { padding: 14px 16px 10px; display: grid; gap: 8px; min-width: 0; }
+.chart h3 { margin: 0; font-size: 14px; }
+.chart .desc { margin: -4px 0 0; color: var(--text-2); font-size: 12.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text); margin: 0; padding: 0; list-style: none; }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend .line { width: 14px; height: 3px; border-radius: 2px; }
+.plot { position: relative; }
+.plot svg { display: block; width: 100%; height: 190px; overflow: visible; }
+.plot svg:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 4px; }
+.plot .empty { position: absolute; inset: 0 0 22px 44px; display: grid; place-items: center; color: var(--text-2); font-size: 13px; text-align: center; padding: 0 10px; }
+.tick { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tooltip {
+  position: absolute; z-index: 3; pointer-events: none; min-width: 170px;
+  background: #0f0f0f; border: 1px solid var(--axis); border-radius: 10px; padding: 8px 10px;
+  font-size: 12.5px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+.tooltip[hidden] { display: none; }
+.tooltip .t-time { color: var(--text-2); font-family: var(--mono); font-size: 11.5px; margin-bottom: 4px; }
+.tooltip .t-row { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center; }
+.tooltip .t-row b { font-variant-numeric: tabular-nums; }
+.tooltip .t-event { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--grid); color: var(--warning); }
+details.data { font-size: 12.5px; color: var(--text-2); }
+details.data summary { cursor: pointer; width: max-content; }
+details.data table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+details.data th, details.data td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--grid); color: var(--text); }
+details.data th:first-child, details.data td:first-child { text-align: left; color: var(--text-2); }
+footer { color: var(--text-2); font-size: 12.5px; padding: 0 24px 30px; text-align: center; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">G</span>
+    <div>
+      <h1>Guichet · Salle de contrôle</h1>
+      <p>Coupez un composant, regardez les indicateurs réagir.</p>
+    </div>
+  </div>
+  <div class="controls-top">
+    <span class="live" id="live"><span class="live-dot" aria-hidden="true"></span><span id="live-text">En direct</span></span>
+    <div class="seg" role="group" aria-label="Période affichée" id="range">
+      <button type="button" data-min="5">5 min</button>
+      <button type="button" data-min="15" aria-pressed="true">15 min</button>
+      <button type="button" data-min="30">30 min</button>
+      <button type="button" data-min="60">1 h</button>
+    </div>
+    <nav class="links" aria-label="Liens"><a id="grafana-link" href="#">SLO 30 jours (Grafana) ↗</a></nav>
+  </div>
+</header>
+
+<div class="layout">
+  <aside aria-label="Pilotage">
+    <section class="card" aria-labelledby="traffic-title">
+      <h2 class="panel-title" id="traffic-title">Trafic simulé</h2>
+      <div class="traffic">
+        <label class="switch"><span>Visiteurs virtuels (passent par le front)</span><input type="checkbox" id="traffic-on"></label>
+        <div class="rate" role="group" aria-label="Requêtes par seconde et par parcours" id="rate">
+          <button type="button" data-rate="0.5">0,5/s</button><button type="button" data-rate="1">1/s</button>
+          <button type="button" data-rate="2">2/s</button><button type="button" data-rate="5">5/s</button><button type="button" data-rate="10">10/s</button>
+        </div>
+        <p class="hint">Sans trafic, les SLI n'ont rien à mesurer. Chaque parcours (accueil, catalogue, places, paiement) est appelé à ce rythme.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="comp-title">
+      <h2 class="panel-title" id="comp-title">Composants <span class="hint" id="comp-summary"></span></h2>
+      <div id="components"><p class="hint" style="padding:12px 14px">Chargement…</p></div>
+    </section>
+
+    <section class="card" aria-labelledby="journal-title">
+      <h2 class="panel-title" id="journal-title">Journal des actions</h2>
+      <ol class="journal" id="journal" aria-live="polite"></ol>
+    </section>
+  </aside>
+
+  <main>
+    <p class="banner" id="banner" role="alert" hidden></p>
+
+    <h2 class="section">Vu par l'utilisateur <span>sonde qui traverse le front, comme un vrai visiteur · 30 s glissantes</span></h2>
+    <div class="kpis" id="kpis"></div>
+    <div class="charts">
+      <section class="card chart" id="chart-probe_avail"></section>
+      <section class="card chart" id="chart-probe_latency"></section>
+    </div>
+
+    <h2 class="section">Vu par les serveurs <span>métriques Spring Boot, collectées toutes les 30 s</span></h2>
+    <div class="charts three">
+      <section class="card chart" id="chart-server_rps"></section>
+      <section class="card chart" id="chart-server_5xx"></section>
+      <section class="card chart" id="chart-pods_ready"></section>
+    </div>
+
+    <h2 class="section">Asynchrone <span>Kafka et e-mails</span></h2>
+    <div class="charts">
+      <section class="card chart" id="chart-kafka_lag"></section>
+      <section class="card chart" id="chart-mails"></section>
+    </div>
+  </main>
+</div>
+<footer>Les traits verticaux pointillés marquent vos actions. Les SLO sur 30 jours restent dans Grafana.</footer>
+
+<script>
+'use strict';
+
+/* ------------------------------------------------------------------ données de référence */
+const ENTITIES = {
+  front: 'Front', catalogue: 'Catalogue', reservation: 'Réservation',
+  payment: 'Paiement', notification: 'Notification', kafka: 'Kafka',
+};
+const ORDER = Object.keys(ENTITIES);
+const entityColor = (id) => (ENTITIES[id] ? `var(--c-${id})` : 'var(--text-2)');
+const MAILS = { sent: ['Envoyés', 'var(--good)'], failed: ['En échec', 'var(--critical)'] };
+
+const CHARTS = {
+  probe_avail: {
+    title: 'Disponibilité vue par l\'utilisateur',
+    desc: 'Part des requêtes qui reçoivent une réponse < 500. Voit aussi les pannes totales.',
+    unit: 'pct', yMax: 1,
+  },
+  probe_latency: {
+    title: 'Temps de réponse vu par l\'utilisateur',
+    desc: 'Durée moyenne d\'un appel. Plafonne à 3 s (délai d\'attente de la sonde).',
+    unit: 'ms',
+  },
+  server_rps: {
+    title: 'Requêtes reçues par service (req/s)',
+    desc: 'Un service coupé ne compte plus rien : sa courbe s\'interrompt (angle mort du SLI serveur).',
+    unit: 'rps',
+  },
+  server_5xx: {
+    title: 'Part d\'erreurs serveur (5xx)',
+    desc: 'Monte quand un service tourne mais qu\'une dépendance (base, catalogue…) est coupée.',
+    unit: 'pct', yMax: 1,
+  },
+  pods_ready: {
+    title: 'Pods prêts par service',
+    desc: 'Pods dont la sonde readiness répond (bases et Kafka compris).',
+    unit: 'count', step: true,
+  },
+  kafka_lag: {
+    title: 'Retard des consommateurs Kafka',
+    desc: 'Messages en attente. Coupez la notification : ils s\'accumulent, puis sont rattrapés.',
+    unit: 'count',
+  },
+  mails: {
+    title: 'E-mails par minute',
+    desc: 'Coupez Mailpit pendant une réservation : échecs, 5 nouvelles tentatives, puis abandon.',
+    unit: 'count', names: MAILS,
+  },
+};
+
+/* ------------------------------------------------------------------ outils */
+const $ = (sel) => document.querySelector(sel);
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElementNS(tag.startsWith('svg:') ? 'http://www.w3.org/2000/svg' : 'http://www.w3.org/1999/xhtml', tag.replace('svg:', ''));
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v === null || v === undefined) continue;
+    if (k === 'text') node.textContent = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c != null) node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  return node;
+}
+const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
+const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
+function fmt(v, unit) {
+  if (v == null || Number.isNaN(v)) return '—';
+  switch (unit) {
+    case 'pct': return `${v >= 0.9995 ? '100' : nf1.format(v * 100)} %`;
+    case 'ms': return v >= 1 ? `${nf1.format(v)} s` : `${nf0.format(v * 1000)} ms`;
+    case 'rps': return `${nf1.format(v)} req/s`;
+    default: return nf0.format(v);
+  }
+}
+function fmtTick(v, unit) {
+  if (unit === 'pct') return `${nf0.format(v * 100)} %`;
+  if (unit === 'ms') return v >= 1 ? `${nf1.format(v)} s` : `${nf0.format(v * 1000)} ms`;
+  return nf1.format(v);
+}
+const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const hhmmss = (ms) => new Date(ms).toLocaleTimeString('fr-FR');
+function niceMax(v) {
+  if (!(v > 0)) return 1;
+  const p = 10 ** Math.floor(Math.log10(v));
+  return [1, 2, 5, 10].map((m) => m * p).find((m) => m >= v) ?? 10 * p;
+}
+function status(ratio) {
+  if (ratio == null) return ['off', '–', 'Pas de mesure'];
+  if (ratio >= 0.99) return ['good', '✓', 'OK'];
+  if (ratio >= 0.95) return ['warning', '!', 'Dégradé'];
+  return ['critical', '✕', 'En panne'];
+}
+const pill = ([cls, icon, label]) => el('span', { class: `pill ${cls}` }, el('i', { 'aria-hidden': 'true', text: icon }), label);
+
+/* ------------------------------------------------------------------ état */
+let minutes = 15;
+let lastState = null;
+let lastSeries = null;
+let pending = false;
+
+async function api(path, body) {
+  const init = body === undefined ? {} : {
+    method: 'POST', body: JSON.stringify(body),
+    headers: { 'Content-Type': 'application/json', 'X-Lab': '1' },
+  };
+  const res = await fetch(path, init);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function showError(message) {
+  const banner = $('#banner');
+  banner.hidden = !message;
+  banner.textContent = message || '';
+}
+
+/* ------------------------------------------------------------------ pilotage */
+function compStatus(t) {
+  if (t.error) return ['off', '–', t.error === 'absent' ? 'Non déployé' : 'Inconnu'];
+  if (t.desired === 0) return ['off', '■', 'Arrêté'];
+  if (t.ready >= t.desired) return ['good', '✓', 'Opérationnel'];
+  if (t.ready > 0) return ['warning', '!', 'Dégradé'];
+  return ['serious', '…', 'Démarrage'];
+}
+
+async function act(target, action, button) {
+  button.classList.add('busy');
+  button.disabled = true;
+  try {
+    renderState(await api('/api/action', { target, action }));
+    showError(null);
+    refreshSeries();
+  } catch (e) {
+    showError(`Action impossible : ${e.message}`);
+  } finally {
+    button.classList.remove('busy');
+  }
+}
+
+function renderState(d) {
+  lastState = d;
+  const link = $('#grafana-link');
+  link.hidden = !d.grafana_url;
+  if (d.grafana_url) link.href = d.grafana_url;
+  const groups = new Map();
+  for (const t of d.targets) {
+    if (!groups.has(t.group)) groups.set(t.group, []);
+    groups.get(t.group).push(t);
+  }
+  const box = $('#components');
+  box.replaceChildren(...[...groups].map(([g, ts]) => el('div', { class: 'group' },
+    el('div', { class: 'group-head' }, el('span', { class: 'swatch', style: `background:${entityColor(g)}`, 'aria-hidden': 'true' }), ts[0].group_label),
+    ts.map((t) => {
+      const stopped = t.desired === 0;
+      const unknown = t.desired === null;
+      return el('div', { class: 'comp' },
+        el('div', {},
+          el('div', { class: 'comp-name', text: t.label }),
+          el('div', { class: 'comp-meta' }, pill(compStatus(t)), unknown ? '' : `${t.ready}/${t.desired} pod${t.desired > 1 ? 's' : ''}`)),
+        el('div', { class: 'actions' },
+          stopped
+            ? el('button', { type: 'button', class: 'btn start', onclick: (e) => act(t.id, 'start', e.currentTarget), 'aria-label': `Démarrer ${t.group_label} · ${t.label}` }, '▶ Démarrer')
+            : el('button', { type: 'button', class: 'btn stop', disabled: unknown, onclick: (e) => act(t.id, 'stop', e.currentTarget), 'aria-label': `Couper ${t.group_label} · ${t.label}` }, '■ Couper'),
+          el('button', { type: 'button', class: 'btn icon', disabled: stopped || unknown, title: 'Redémarrage progressif des pods', onclick: (e) => act(t.id, 'restart', e.currentTarget), 'aria-label': `Redémarrer ${t.group_label} · ${t.label}` }, '↻')));
+    }))));
+
+  const down = d.targets.filter((t) => t.desired === 0).length;
+  $('#comp-summary').textContent = down ? `${down} coupé${down > 1 ? 's' : ''}` : 'tous en marche';
+
+  $('#traffic-on').checked = d.traffic.enabled;
+  for (const b of document.querySelectorAll('#rate button')) {
+    b.setAttribute('aria-pressed', String(Number(b.dataset.rate) === d.traffic.rate));
+    b.disabled = !d.traffic.enabled;
+  }
+
+  const journal = $('#journal');
+  journal.replaceChildren(...(d.journal.length
+    ? d.journal.slice(0, 12).map((j) => el('li', {}, el('time', { datetime: new Date(j.ts).toISOString(), text: hhmmss(j.ts) }), el('b', { text: j.text })))
+    : [el('li', { class: 'empty', text: 'Aucune action pour l\'instant.' })]));
+}
+
+/* ------------------------------------------------------------------ indicateurs */
+const lastValue = (s) => { for (let i = s.points.length - 1; i >= 0; i--) if (s.points[i][1] != null) return s.points[i][1]; return null; };
+const mean = (s) => { const v = s.points.map((p) => p[1]).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+
+function renderKpis(data) {
+  const probes = lastState?.probes ?? [];
+  const avail = data.charts.probe_avail?.series ?? [];
+  const lat = data.charts.probe_latency?.series ?? [];
+  const tiles = probes.map((p) => {
+    const a = avail.find((s) => s.name === p.id);
+    const l = lat.find((s) => s.name === p.id);
+    const now = a ? lastValue(a) : null;
+    const avg = a ? mean(a) : null;
+    const ms = l ? lastValue(l) : null;
+    return el('section', { class: 'card kpi', style: `--entity:${entityColor(p.id)}`, 'aria-label': `${ENTITIES[p.id] ?? p.id} : ${fmt(now, 'pct')}` },
+      el('div', { class: 'kpi-head' }, el('span', { class: 'kpi-name', text: ENTITIES[p.id] ?? p.id }), pill(status(now))),
+      el('div', { class: 'kpi-sub', text: p.label }),
+      el('div', { class: 'kpi-value' }, now == null ? '—' : fmt(now, 'pct').replace(' %', ''), now == null ? '' : el('small', { text: '%' })),
+      el('div', { class: 'kpi-foot' }, el('span', { text: `moy. période ${fmt(avg, 'pct')}` }), el('span', { text: fmt(ms, 'ms') })));
+  });
+  $('#kpis').replaceChildren(...tiles);
+}
+
+/* ------------------------------------------------------------------ graphiques (SVG) */
+const H = 190;
+const M = { top: 10, right: 14, bottom: 22, left: 50 };
+
+function seriesMeta(key, name) {
+  const names = CHARTS[key].names;
+  if (names && names[name]) return { label: names[name][0], color: names[name][1] };
+  return { label: ENTITIES[name] ?? name, color: entityColor(name) };
+}
+
+function sortSeries(key, list) {
+  const rank = (n) => (CHARTS[key].names ? Object.keys(CHARTS[key].names).indexOf(n) : ORDER.indexOf(n));
+  return [...list].sort((a, b) => (rank(a.name) === -1 ? 99 : rank(a.name)) - (rank(b.name) === -1 ? 99 : rank(b.name)));
+}
+
+function renderChart(key, data) {
+  const cfg = CHARTS[key];
+  const host = document.getElementById(`chart-${key}`);
+  const chart = data.charts[key] ?? { series: [] };
+  const list = sortSeries(key, chart.series);
+  const titleId = `t-${key}`;
+
+  const legend = list.length >= 2
+    ? el('ul', { class: 'legend', 'aria-label': 'Légende' }, list.map((s) => {
+      const m = seriesMeta(key, s.name);
+      return el('li', {}, el('span', { class: 'line', style: `background:${m.color}`, 'aria-hidden': 'true' }), m.label);
+    }))
+    : null;
+
+  const plot = el('div', { class: 'plot' });
+  host.replaceChildren(el('h3', { id: titleId, text: cfg.title }), el('p', { class: 'desc', text: cfg.desc }), legend ?? '', plot, dataTable(key, list, data));
+
+  const W = Math.max(280, plot.clientWidth || 600);
+  const iw = W - M.left - M.right;
+  const ih = H - M.top - M.bottom;
+  const x = (t) => M.left + ((t - data.start) / (data.end - data.start)) * iw;
+  const maxV = Math.max(0, ...list.flatMap((s) => s.points.map((p) => p[1] ?? 0)));
+  const yMax = cfg.yMax ?? niceMax(maxV * 1.1 || (cfg.unit === 'count' ? 2 : 1));
+  const y = (v) => M.top + ih - (v / yMax) * ih;
+
+  const svg = el('svg:svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-labelledby': titleId, tabindex: '0', preserveAspectRatio: 'none' });
+  svg.style.height = `${H}px`;
+
+  // Grille et axes (discrets)
+  for (const f of [0, 0.5, 1]) {
+    const v = yMax * f;
+    svg.append(el('svg:line', { x1: M.left, x2: W - M.right, y1: y(v), y2: y(v), stroke: f === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
+    svg.append(el('svg:text', { x: M.left - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'tick', text: fmtTick(v, cfg.unit) }));
+  }
+  const span = data.end - data.start;
+  const tickEvery = span <= 600 ? 120 : span <= 1800 ? 300 : span <= 3600 ? 600 : 1200;
+  for (let t = Math.ceil(data.start / tickEvery) * tickEvery; t <= data.end; t += tickEvery) {
+    svg.append(el('svg:text', { x: x(t), y: H - 6, 'text-anchor': 'middle', class: 'tick', text: hhmm(t) }));
+  }
+
+  // Actions du labo : traits verticaux pointillés
+  const events = (lastState?.journal ?? []).filter((j) => j.ts / 1000 >= data.start && j.ts / 1000 <= data.end);
+  for (const j of events) {
+    const ex = x(j.ts / 1000);
+    svg.append(el('svg:line', { x1: ex, x2: ex, y1: M.top, y2: M.top + ih, stroke: 'var(--warning)', 'stroke-width': 1, 'stroke-dasharray': '3 3', opacity: 0.8 }));
+    svg.append(el('svg:path', { d: `M${ex - 4},${M.top - 2} L${ex + 4},${M.top - 2} L${ex},${M.top + 4} Z`, fill: 'var(--warning)' }));
+  }
+
+  // Courbes (coupées sur les trous de données)
+  for (const s of list) {
+    const m = seriesMeta(key, s.name);
+    let d = '';
+    let prevT = null;
+    for (const [t, v] of s.points) {
+      if (v == null) { prevT = null; continue; }
+      const gap = prevT === null || t - prevT > data.step * 2.5;
+      const px = x(t).toFixed(1);
+      const py = y(Math.min(v, yMax)).toFixed(1);
+      if (gap) d += `M${px},${py}`;
+      else if (cfg.step) d += `H${px}V${py}`;
+      else d += `L${px},${py}`;
+      prevT = t;
+    }
+    if (d) svg.append(el('svg:path', { d, fill: 'none', stroke: m.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  }
+
+  plot.append(svg);
+  if (!list.length) {
+    plot.append(el('div', { class: 'empty', text: chart.error ? `Prometheus injoignable (${chart.error})` : 'Pas encore de données sur cette période.' }));
+    return;
+  }
+
+  // Survol : ligne verticale qui suit le pointeur + une infobulle avec toutes les courbes
+  const cross = el('svg:line', { y1: M.top, y2: M.top + ih, stroke: 'var(--text-2)', 'stroke-width': 1, visibility: 'hidden' });
+  const dots = list.map((s) => el('svg:circle', { r: 4, fill: seriesMeta(key, s.name).color, stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden' }));
+  svg.append(cross, ...dots);
+  const tip = el('div', { class: 'tooltip', hidden: true });
+  plot.append(tip);
+  const times = [...new Set(list.flatMap((s) => s.points.map((p) => p[0])))].sort((a, b) => a - b);
+  let idx = times.length - 1;
+
+  function show(i) {
+    idx = Math.max(0, Math.min(times.length - 1, i));
+    const t = times[idx];
+    const cx = x(t);
+    cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible');
+    const rows = list.map((s, k) => {
+      const p = s.points.find((q) => q[0] === t);
+      const v = p ? p[1] : null;
+      if (v == null) dots[k].setAttribute('visibility', 'hidden');
+      else { dots[k].setAttribute('cx', cx); dots[k].setAttribute('cy', y(Math.min(v, yMax))); dots[k].setAttribute('visibility', 'visible'); }
+      const m = seriesMeta(key, s.name);
+      return el('div', { class: 't-row' }, el('span', { class: 'swatch', style: `background:${m.color}` }), el('span', { text: m.label }), el('b', { text: fmt(v, cfg.unit) }));
+    });
+    const near = events.filter((j) => Math.abs(j.ts / 1000 - t) <= data.step).map((j) => el('div', { class: 't-event', text: `◆ ${j.text}` }));
+    tip.replaceChildren(el('div', { class: 't-time', text: new Date(t * 1000).toLocaleTimeString('fr-FR') }), ...rows, ...near);
+    tip.hidden = false;
+    const scale = plot.clientWidth / W;
+    const left = cx * scale;
+    tip.style.top = '4px';
+    tip.style.left = left > plot.clientWidth / 2 ? `${left - tip.offsetWidth - 12}px` : `${left + 12}px`;
+  }
+  function hide() {
+    tip.hidden = true;
+    cross.setAttribute('visibility', 'hidden');
+    dots.forEach((dot) => dot.setAttribute('visibility', 'hidden'));
+  }
+  svg.addEventListener('pointermove', (e) => {
+    const r = svg.getBoundingClientRect();
+    const px = ((e.clientX - r.left) / r.width) * W;
+    const t = data.start + ((px - M.left) / iw) * (data.end - data.start);
+    let best = 0;
+    for (let i = 1; i < times.length; i++) if (Math.abs(times[i] - t) < Math.abs(times[best] - t)) best = i;
+    show(best);
+  });
+  svg.addEventListener('pointerleave', hide);
+  svg.addEventListener('focus', () => show(idx));
+  svg.addEventListener('blur', hide);
+  svg.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { show(idx - 1); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { show(idx + 1); e.preventDefault(); }
+    if (e.key === 'Escape') hide();
+  });
+}
+
+/* Tableau des dernières valeurs (accessible sans survol) */
+function dataTable(key, list, data) {
+  if (!list.length) return '';
+  const cfg = CHARTS[key];
+  const times = [...new Set(list.flatMap((s) => s.points.map((p) => p[0])))].sort((a, b) => b - a).slice(0, 8);
+  return el('details', { class: 'data' },
+    el('summary', { text: 'Voir les données' }),
+    el('table', {},
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Heure' }), list.map((s) => el('th', { scope: 'col', text: seriesMeta(key, s.name).label })))),
+      el('tbody', {}, times.map((t) => el('tr', {},
+        el('th', { scope: 'row', text: new Date(t * 1000).toLocaleTimeString('fr-FR') }),
+        list.map((s) => el('td', { text: fmt(s.points.find((p) => p[0] === t)?.[1] ?? null, cfg.unit) })))))));
+}
+
+function renderSeries(data) {
+  lastSeries = data;
+  renderKpis(data);
+  // Ne pas reconstruire un graphique pendant qu'on le survole ou qu'on lit ses données
+  for (const key of Object.keys(CHARTS)) {
+    const host = document.getElementById(`chart-${key}`);
+    if (host.matches(':hover') || host.contains(document.activeElement) || host.querySelector('details[open]')) continue;
+    renderChart(key, data);
+  }
+}
+
+/* ------------------------------------------------------------------ boucles */
+function setLive(ok) {
+  $('#live').classList.toggle('stale', !ok);
+  $('#live-text').textContent = ok ? 'En direct' : 'Connexion perdue';
+}
+
+async function refreshState() {
+  try { renderState(await api('/api/state')); setLive(true); } catch { setLive(false); }
+}
+async function refreshSeries() {
+  if (pending) return;
+  pending = true;
+  try { renderSeries(await api(`/api/series?minutes=${minutes}`)); setLive(true); } catch { setLive(false); } finally { pending = false; }
+}
+
+$('#range').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  minutes = Number(b.dataset.min);
+  for (const o of document.querySelectorAll('#range button')) o.setAttribute('aria-pressed', String(o === b));
+  refreshSeries();
+});
+$('#traffic-on').addEventListener('change', async (e) => {
+  try { renderState(await api('/api/traffic', { enabled: e.target.checked })); showError(null); } catch (err) { showError(err.message); }
+});
+$('#rate').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  try { renderState(await api('/api/traffic', { rate: Number(b.dataset.rate) })); showError(null); } catch (err) { showError(err.message); }
+});
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => lastSeries && renderSeries(lastSeries), 150); });
+
+refreshState().then(refreshSeries);
+setInterval(refreshState, 2000);
+setInterval(refreshSeries, 5000);
+</script>
+</body>
+</html>

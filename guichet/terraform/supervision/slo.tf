@@ -510,7 +510,10 @@ locals {
       editable      = false
       refresh       = "1m"
       time          = { from = "now-24h", to = "now" }
-      panels        = local.slo_panels
+      links = var.lab_enabled ? [
+        { type = "link", title = "Salle de contrôle (pannes)", url = local.lab_url, icon = "bolt", targetBlank = true },
+      ] : []
+      panels = local.slo_panels
     })
   }
 }
