@@ -43,6 +43,46 @@ locals {
   ]
 
   lab_url = "http://${var.node_ip}:${var.lab_node_port}/"
+
+  # SLI / SLO / SLA par service : MÊMES requêtes que le dashboard Grafana (slo.tf),
+  # transmises au labo pour la salle de contrôle.
+  lab_slo = {
+    window_days = var.slo_window_days
+    sla         = local.sla
+    services = concat(
+      [{
+        id     = "front", name = "Front", journey = "Afficher le site"
+        why    = "Le site est servi par nginx (sans métriques applicatives) : une minute compte comme disponible si au moins un pod front passe sa sonde readiness."
+        slo    = local.front.slo, sli = local.front.sli[local.window], sli_1h = local.front.sli["1h"]
+        volume = local.front.volume, volume_unit = "minutes mesurées", latency = null
+        extras = [{ label = "Pods prêts", expr = local.front.ready, unit = "count" }]
+      }],
+      [for k in ["catalogue", "reservation", "payment"] : {
+        id     = k, name = local.http[k].title, journey = local.http[k].journey, why = local.http[k].why
+        slo    = local.http[k].slo, sli = "1 - ${local.http[k].err[local.window]}", sli_1h = "1 - ${local.http[k].err["1h"]}"
+        volume = local.http[k].volume, volume_unit = "requêtes"
+        latency = {
+          label = "${local.http[k].lat_scope} < ${local.http[k].lat_label}", target = local.http[k].lat_target
+          sli   = local.http[k].latency[local.window], sli_1h = local.http[k].latency["1h"]
+        }
+        extras = []
+      }],
+      [{
+        id     = "kafka", name = "Kafka", journey = "Confirmer après paiement"
+        why    = "Réservation et paiement s'échangent leurs événements par Kafka : un message en échec, c'est une confirmation qui n'arrive pas."
+        slo    = local.kafka.slo, sli = "1 - ${local.kafka.err[local.window]}", sli_1h = "1 - ${local.kafka.err["1h"]}"
+        volume = local.kafka.volume, volume_unit = "messages", latency = null
+        extras = [{ label = "Retard actuel", expr = local.kafka.lag_now, unit = "messages" }]
+      }],
+      [{
+        id     = "notification", name = "Notification", journey = "Recevoir ses billets par mail"
+        why    = "Part des tentatives d'envoi acceptées par le serveur SMTP (Mailpit dans le cluster)."
+        slo    = local.notif.slo, sli = "1 - ${local.notif.err[local.window]}", sli_1h = "1 - ${local.notif.err["1h"]}"
+        volume = local.notif.sent, volume_unit = "mails envoyés", latency = null
+        extras = [{ label = "Mails en échec", expr = "${local.notif.failed} or vector(0)", unit = "count" }]
+      }],
+    )
+  }
 }
 
 resource "kubernetes_service_account_v1" "lab" {
@@ -177,6 +217,7 @@ resource "kubernetes_deployment_v1" "lab" {
               TRAFFIC_ENABLED  = tostring(var.lab_traffic_enabled)
               TRAFFIC_RATE     = tostring(var.lab_traffic_rate)
               PYTHONUNBUFFERED = "1"
+              SLO_DEFS         = jsonencode(local.lab_slo)
               PROMETHEUS_URL   = "http://${kubernetes_service_v1.prometheus.metadata[0].name}.${local.namespace}.svc:9090"
               GRAFANA_URL      = "http://${var.node_ip}:${var.grafana_node_port}/d/guichet-slo"
             }

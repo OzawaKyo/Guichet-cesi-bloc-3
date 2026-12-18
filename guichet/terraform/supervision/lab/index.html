@@ -50,7 +50,6 @@ header.top {
   background: var(--text); color: var(--bg); font-weight: 900;
 }
 .brand h1 { margin: 0; font-size: 15px; letter-spacing: 0.18em; text-transform: uppercase; }
-.brand p { margin: 0; color: var(--text-2); font-size: 12.5px; }
 .live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12.5px; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 0 rgba(10, 172, 35, 0.6); animation: ping 2s infinite; }
 .live.stale .live-dot { background: var(--critical); animation: none; }
@@ -70,6 +69,8 @@ aside { display: grid; gap: 14px; align-content: start; }
 @media (min-width: 1081px) { aside { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; padding-right: 4px; } }
 main { display: grid; gap: 22px; align-content: start; min-width: 0; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.section-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 -8px; }
+.section-row h2.section { margin: 0; }
 h2.section { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 -8px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-2); font-weight: 700; }
 h2.section span { letter-spacing: 0; text-transform: none; font-weight: 400; font-size: 12.5px; }
 .banner { padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(220, 60, 61, 0.5); background: rgba(220, 60, 61, 0.12); color: #ffb3b3; }
@@ -88,13 +89,15 @@ h2.section span { letter-spacing: 0; text-transform: none; font-weight: 400; fon
 .rate button[aria-pressed="true"] { border-color: var(--text); color: var(--text); font-weight: 700; }
 .hint { margin: 0; color: var(--text-2); font-size: 12px; }
 
-.group { padding: 10px 14px 8px; border-top: 1px solid var(--line); }
+.group { padding: 8px 14px 6px; border-top: 1px solid var(--line); }
 .group:first-of-type { border-top: 0; }
 .group-head { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
 .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-.comp { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 6px 0; }
+.comp { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 4px 0; }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.state .dot { width: 8px; height: 8px; border-radius: 50%; }
+.state b { color: var(--text); font-weight: 600; }
 .comp-name { font-size: 13px; }
-.comp-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
 .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 1px 7px 1px 5px; border-radius: 20px; background: var(--surface-2); color: var(--text); }
 .pill i { font-style: normal; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; font-size: 9px; color: #0b0b0b; }
 .pill.good i { background: var(--good); } .pill.warning i { background: var(--warning); }
@@ -116,14 +119,43 @@ h2.section span { letter-spacing: 0; text-transform: none; font-weight: 400; fon
 
 /* --- Indicateurs ---------------------------------------------------------- */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-.kpi { padding: 14px 16px; display: grid; gap: 6px; position: relative; overflow: hidden; }
+.kpi { padding: 12px 16px; display: grid; gap: 4px; position: relative; overflow: hidden; }
 .kpi::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--entity); }
 .kpi-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .kpi-name { font-weight: 700; font-size: 13px; }
-.kpi-sub { color: var(--text-2); font-size: 12px; margin-top: -4px; }
 .kpi-value { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .kpi-value small { font-size: 14px; font-weight: 600; color: var(--text-2); margin-left: 2px; }
 .kpi-foot { display: flex; justify-content: space-between; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* --- SLO ------------------------------------------------------------------ */
+.info { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--axis); color: var(--text-2); font-size: 10.5px; font-weight: 700; font-style: normal; cursor: help; letter-spacing: 0; text-transform: none; flex: none; }
+.info:hover, .info:focus-visible { color: var(--text); border-color: var(--text-2); }
+.minis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.mini { background: var(--surface-2); border-radius: 8px; padding: 6px 8px; display: grid; gap: 1px; }
+.mini span { color: var(--text-2); font-size: 11px; }
+.mini b { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.slo-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }
+.slo-foot b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.help { margin-left: auto; position: relative; }
+.help summary { list-style: none; }
+.help summary::-webkit-details-marker { display: none; }
+.help-body { position: absolute; right: 0; top: 26px; z-index: 6; width: min(440px, 80vw); display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; padding: 12px 14px; font-size: 12.5px; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--text-2); box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+.help-body dt { color: var(--text); font-weight: 700; }
+.help-body dd { margin: 0; }
+.slos { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
+.slo { padding: 14px 16px; display: grid; gap: 12px; align-content: start; position: relative; overflow: hidden; }
+.slo::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--entity); }
+.slo-head { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
+.slo-name { font-weight: 800; font-size: 15px; }
+.slo-value { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.slo-value strong { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+.slo-value span { color: var(--text-2); font-size: 12.5px; }
+.budget { display: grid; gap: 5px; }
+.budget-label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--text-2); }
+.budget-label b { color: var(--text); font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 8px; transition: width 0.6s; }
+.hot { color: var(--serious); }
 
 /* --- Graphiques ----------------------------------------------------------- */
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
@@ -132,7 +164,7 @@ h2.section span { letter-spacing: 0; text-transform: none; font-weight: 400; fon
 @media (max-width: 700px) { header.top { position: static; } }
 .chart { padding: 14px 16px 10px; display: grid; gap: 8px; min-width: 0; }
 .chart h3 { margin: 0; font-size: 14px; }
-.chart .desc { margin: -4px 0 0; color: var(--text-2); font-size: 12.5px; }
+.chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--text); margin: 0; padding: 0; list-style: none; }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .legend .line { width: 14px; height: 3px; border-radius: 2px; }
@@ -156,17 +188,13 @@ details.data summary { cursor: pointer; width: max-content; }
 details.data table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
 details.data th, details.data td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--grid); color: var(--text); }
 details.data th:first-child, details.data td:first-child { text-align: left; color: var(--text-2); }
-footer { color: var(--text-2); font-size: 12.5px; padding: 0 24px 30px; text-align: center; }
 </style>
 </head>
 <body>
 <header class="top">
   <div class="brand">
     <span class="brand-mark" aria-hidden="true">G</span>
-    <div>
-      <h1>Guichet · Salle de contrôle</h1>
-      <p>Coupez un composant, regardez les indicateurs réagir.</p>
-    </div>
+    <h1>Salle de contrôle</h1>
   </div>
   <div class="controls-top">
     <span class="live" id="live"><span class="live-dot" aria-hidden="true"></span><span id="live-text">En direct</span></span>
@@ -176,21 +204,19 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 0 24px 30px; text-ali
       <button type="button" data-min="30">30 min</button>
       <button type="button" data-min="60">1 h</button>
     </div>
-    <nav class="links" aria-label="Liens"><a id="grafana-link" href="#">SLO 30 jours (Grafana) ↗</a></nav>
+    <nav class="links" aria-label="Liens"><a id="grafana-link" href="#">Grafana ↗</a></nav>
   </div>
 </header>
 
 <div class="layout">
   <aside aria-label="Pilotage">
     <section class="card" aria-labelledby="traffic-title">
-      <h2 class="panel-title" id="traffic-title">Trafic simulé</h2>
       <div class="traffic">
-        <label class="switch"><span>Visiteurs virtuels (passent par le front)</span><input type="checkbox" id="traffic-on"></label>
+        <label class="switch" title="Visiteurs virtuels qui passent par le front (accueil, catalogue, places, paiement). Sans trafic, les SLI n'ont rien à mesurer."><b id="traffic-title">Trafic simulé</b><input type="checkbox" id="traffic-on"></label>
         <div class="rate" role="group" aria-label="Requêtes par seconde et par parcours" id="rate">
           <button type="button" data-rate="0.5">0,5/s</button><button type="button" data-rate="1">1/s</button>
           <button type="button" data-rate="2">2/s</button><button type="button" data-rate="5">5/s</button><button type="button" data-rate="10">10/s</button>
         </div>
-        <p class="hint">Sans trafic, les SLI n'ont rien à mesurer. Chaque parcours (accueil, catalogue, places, paiement) est appelé à ce rythme.</p>
       </div>
     </section>
 
@@ -200,7 +226,7 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 0 24px 30px; text-ali
     </section>
 
     <section class="card" aria-labelledby="journal-title">
-      <h2 class="panel-title" id="journal-title">Journal des actions</h2>
+      <h2 class="panel-title" id="journal-title">Journal</h2>
       <ol class="journal" id="journal" aria-live="polite"></ol>
     </section>
   </aside>
@@ -208,28 +234,44 @@ footer { color: var(--text-2); font-size: 12.5px; padding: 0 24px 30px; text-ali
   <main>
     <p class="banner" id="banner" role="alert" hidden></p>
 
-    <h2 class="section">Vu par l'utilisateur <span>sonde qui traverse le front, comme un vrai visiteur · 30 s glissantes</span></h2>
+    <div class="section-row">
+      <h2 class="section">SLO <span id="sla-line"></span></h2>
+      <details class="help">
+        <summary class="info" aria-label="Aide : comment lire les indicateurs">?</summary>
+        <dl class="help-body card">
+          <dt>SLI</dt><dd>L'indicateur mesuré pour chaque service.</dd>
+          <dt>SLO</dt><dd>L'objectif interne, sur 30 jours glissants.</dd>
+          <dt>SLA</dt><dd>L'engagement client, commun à tous ; en dessous, pénalités.</dd>
+          <dt>Budget</dt><dd>Erreurs encore tolérées par le SLO. À 0 %, gel des mises en production.</dd>
+          <dt>Conso.</dt><dd>Vitesse de consommation du budget sur 1 h (×1 = rythme prévu).</dd>
+          <dt>Volume</dt><dd>Seules les 5xx comptent : un SLI sur peu de requêtes est peu significatif.</dd>
+          <dt>┆</dt><dd>Sur les graphiques, les traits pointillés marquent vos actions.</dd>
+        </dl>
+      </details>
+    </div>
+    <div class="slos" id="slos"><p class="hint">Chargement des SLO…</p></div>
+
+    <h2 class="section">Utilisateurs <span>sonde à travers le front · 30 s</span></h2>
     <div class="kpis" id="kpis"></div>
     <div class="charts">
       <section class="card chart" id="chart-probe_avail"></section>
       <section class="card chart" id="chart-probe_latency"></section>
     </div>
 
-    <h2 class="section">Vu par les serveurs <span>métriques Spring Boot, collectées toutes les 30 s</span></h2>
+    <h2 class="section">Serveurs <span>Spring Boot · 30 s</span></h2>
     <div class="charts three">
       <section class="card chart" id="chart-server_rps"></section>
       <section class="card chart" id="chart-server_5xx"></section>
       <section class="card chart" id="chart-pods_ready"></section>
     </div>
 
-    <h2 class="section">Asynchrone <span>Kafka et e-mails</span></h2>
+    <h2 class="section">Asynchrone <span>Kafka · e-mails</span></h2>
     <div class="charts">
       <section class="card chart" id="chart-kafka_lag"></section>
       <section class="card chart" id="chart-mails"></section>
     </div>
   </main>
 </div>
-<footer>Les traits verticaux pointillés marquent vos actions. Les SLO sur 30 jours restent dans Grafana.</footer>
 
 <script>
 'use strict';
@@ -245,37 +287,37 @@ const MAILS = { sent: ['Envoyés', 'var(--good)'], failed: ['En échec', 'var(--
 
 const CHARTS = {
   probe_avail: {
-    title: 'Disponibilité vue par l\'utilisateur',
+    title: 'Disponibilité',
     desc: 'Part des requêtes qui reçoivent une réponse < 500. Voit aussi les pannes totales.',
     unit: 'pct', yMax: 1,
   },
   probe_latency: {
-    title: 'Temps de réponse vu par l\'utilisateur',
+    title: 'Temps de réponse',
     desc: 'Durée moyenne d\'un appel. Plafonne à 3 s (délai d\'attente de la sonde).',
     unit: 'ms',
   },
   server_rps: {
-    title: 'Requêtes reçues par service (req/s)',
+    title: 'Requêtes reçues (req/s)',
     desc: 'Un service coupé ne compte plus rien : sa courbe s\'interrompt (angle mort du SLI serveur).',
     unit: 'rps',
   },
   server_5xx: {
-    title: 'Part d\'erreurs serveur (5xx)',
+    title: 'Erreurs 5xx',
     desc: 'Monte quand un service tourne mais qu\'une dépendance (base, catalogue…) est coupée.',
     unit: 'pct', yMax: 1,
   },
   pods_ready: {
-    title: 'Pods prêts par service',
+    title: 'Pods prêts',
     desc: 'Pods dont la sonde readiness répond (bases et Kafka compris).',
     unit: 'count', step: true,
   },
   kafka_lag: {
-    title: 'Retard des consommateurs Kafka',
+    title: 'Retard Kafka (messages)',
     desc: 'Messages en attente. Coupez la notification : ils s\'accumulent, puis sont rattrapés.',
     unit: 'count',
   },
   mails: {
-    title: 'E-mails par minute',
+    title: 'E-mails / min',
     desc: 'Coupez Mailpit pendant une réservation : échecs, 5 nouvelles tentatives, puis abandon.',
     unit: 'count', names: MAILS,
   },
@@ -323,6 +365,7 @@ function status(ratio) {
   if (ratio >= 0.95) return ['warning', '!', 'Dégradé'];
   return ['critical', '✕', 'En panne'];
 }
+const info = (text) => el('span', { class: 'info', tabindex: '0', role: 'note', title: text, 'aria-label': text, text: 'i' });
 const pill = ([cls, icon, label]) => el('span', { class: `pill ${cls}` }, el('i', { 'aria-hidden': 'true', text: icon }), label);
 
 /* ------------------------------------------------------------------ état */
@@ -349,6 +392,15 @@ function showError(message) {
 }
 
 /* ------------------------------------------------------------------ pilotage */
+const STATE_COLORS = { good: 'var(--good)', warning: 'var(--warning)', serious: 'var(--serious)', critical: 'var(--critical)', off: 'var(--axis)' };
+function compState(t) {
+  const [cls, , label] = compStatus(t);
+  const pods = t.desired == null ? '' : `${t.ready}/${t.desired}`;
+  return el('div', { class: 'state', title: `${label} · ${pods} pod(s) prêt(s)` },
+    el('span', { class: 'dot', style: `background:${STATE_COLORS[cls]}`, 'aria-hidden': 'true' }),
+    pods ? el('b', { text: pods }) : '',
+    cls === 'good' ? el('span', { class: 'visually-hidden', text: label }) : el('span', { text: label.toLowerCase() }));
+}
 function compStatus(t) {
   if (t.error) return ['off', '–', t.error === 'absent' ? 'Non déployé' : 'Inconnu'];
   if (t.desired === 0) return ['off', '■', 'Arrêté'];
@@ -390,7 +442,7 @@ function renderState(d) {
       return el('div', { class: 'comp' },
         el('div', {},
           el('div', { class: 'comp-name', text: t.label }),
-          el('div', { class: 'comp-meta' }, pill(compStatus(t)), unknown ? '' : `${t.ready}/${t.desired} pod${t.desired > 1 ? 's' : ''}`)),
+          compState(t)),
         el('div', { class: 'actions' },
           stopped
             ? el('button', { type: 'button', class: 'btn start', onclick: (e) => act(t.id, 'start', e.currentTarget), 'aria-label': `Démarrer ${t.group_label} · ${t.label}` }, '▶ Démarrer')
@@ -428,10 +480,9 @@ function renderKpis(data) {
     const avg = a ? mean(a) : null;
     const ms = l ? lastValue(l) : null;
     return el('section', { class: 'card kpi', style: `--entity:${entityColor(p.id)}`, 'aria-label': `${ENTITIES[p.id] ?? p.id} : ${fmt(now, 'pct')}` },
-      el('div', { class: 'kpi-head' }, el('span', { class: 'kpi-name', text: ENTITIES[p.id] ?? p.id }), pill(status(now))),
-      el('div', { class: 'kpi-sub', text: p.label }),
+      el('div', { class: 'kpi-head', title: `${p.label} · moyenne sur la période : ${fmt(avg, 'pct')}` }, el('span', { class: 'kpi-name', text: ENTITIES[p.id] ?? p.id }), pill(status(now))),
       el('div', { class: 'kpi-value' }, now == null ? '—' : fmt(now, 'pct').replace(' %', ''), now == null ? '' : el('small', { text: '%' })),
-      el('div', { class: 'kpi-foot' }, el('span', { text: `moy. période ${fmt(avg, 'pct')}` }), el('span', { text: fmt(ms, 'ms') })));
+      el('div', { class: 'kpi-foot' }, el('span', { text: p.label }), el('span', { text: fmt(ms, 'ms') })));
   });
   $('#kpis').replaceChildren(...tiles);
 }
@@ -466,7 +517,7 @@ function renderChart(key, data) {
     : null;
 
   const plot = el('div', { class: 'plot' });
-  host.replaceChildren(el('h3', { id: titleId, text: cfg.title }), el('p', { class: 'desc', text: cfg.desc }), legend ?? '', plot, dataTable(key, list, data));
+  host.replaceChildren(el('div', { class: 'chart-head' }, el('h3', { id: titleId, text: cfg.title }), info(cfg.desc)), legend ?? '', plot, dataTable(key, list, data));
 
   const W = Math.max(280, plot.clientWidth || 600);
   const iw = W - M.left - M.right;
@@ -582,7 +633,7 @@ function dataTable(key, list, data) {
   const cfg = CHARTS[key];
   const times = [...new Set(list.flatMap((s) => s.points.map((p) => p[0])))].sort((a, b) => b - a).slice(0, 8);
   return el('details', { class: 'data' },
-    el('summary', { text: 'Voir les données' }),
+    el('summary', { text: 'Données' }),
     el('table', {},
       el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Heure' }), list.map((s) => el('th', { scope: 'col', text: seriesMeta(key, s.name).label })))),
       el('tbody', {}, times.map((t) => el('tr', {},
@@ -599,6 +650,64 @@ function renderSeries(data) {
     if (host.matches(':hover') || host.contains(document.activeElement) || host.querySelector('details[open]')) continue;
     renderChart(key, data);
   }
+}
+
+/* ------------------------------------------------------------------ SLI / SLO / SLA */
+const nf2 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (v) => (v == null ? '—' : v >= 0.99995 ? '100 %' : `${nf2.format(v * 100)} %`);
+const pctShort = (v) => `${nf1.format(v * 100)} %`;
+
+function sloStatus(sli, slo, sla) {
+  if (sli == null) return ['off', '–', 'Aucun trafic'];
+  if (sli >= slo) return ['good', '✓', 'Objectif tenu'];
+  if (sli >= sla) return ['warning', '!', 'Sous l\'objectif'];
+  return ['critical', '✕', 'SLA rompu'];
+}
+function budgetColor(b) {
+  if (b >= 0.5) return 'var(--good)';
+  if (b >= 0.25) return 'var(--warning)';
+  return 'var(--critical)';
+}
+function fmtExtra(e) {
+  if (e.value == null) return '—';
+  return e.unit === 'messages' ? `${nf0.format(e.value)} msg` : nf0.format(e.value);
+}
+
+function renderSlo(d) {
+  $('#sla-line').textContent = `${d.window_days} j · SLA ${pctShort(d.sla)} (${nf0.format(d.sla_downtime_min)} min de panne max.)`;
+  if (d.error) showError(`SLO : Prometheus a répondu avec une erreur (${d.error}).`);
+  $('#slos').replaceChildren(...d.services.map((s) => {
+    const st = sloStatus(s.sli, s.slo, d.sla);
+    const b = s.budget;
+    const mini = (label, value, hot, title) => el('div', { class: 'mini', title }, el('span', { text: label }), el('b', { class: hot ? 'hot' : '', text: value }));
+    const foot = [];
+    if (s.latency) {
+      const ok = s.latency.sli == null ? null : s.latency.sli >= s.latency.target;
+      foot.push(el('span', { title: `SLI de latence (objectif ${pctShort(s.latency.target)})` }, `${s.latency.label} `, el('b', { class: ok === false ? 'hot' : '', text: pct(s.latency.sli) })));
+    }
+    for (const e of s.extras) foot.push(el('span', {}, `${e.label} `, el('b', { text: fmtExtra(e) })));
+
+    return el('section', { class: 'card slo', style: `--entity:${entityColor(s.id)}`, 'aria-label': `${s.name} : SLI ${pct(s.sli)}, ${st[2]}` },
+      el('div', { class: 'slo-head' },
+        el('div', { class: 'slo-name', title: `${s.journey} — ${s.why}`, text: s.name }),
+        pill(st)),
+      el('div', { class: 'slo-value' },
+        el('strong', { text: s.sli == null ? '—' : pct(s.sli) }),
+        el('span', { title: `Panne tolérée : ${nf0.format(s.downtime_min)} min sur ${d.window_days} jours`, text: `/ ${pctShort(s.slo)}` })),
+      el('div', { class: 'budget' },
+        el('div', { class: 'budget-label' }, el('span', { text: 'Budget' }),
+          el('b', { text: b == null ? '—' : b <= 0 ? 'épuisé' : pctShort(Math.min(1, b)) })),
+        el('div', { class: 'bar', role: 'presentation' }, el('i', { style: `width:${b == null ? 0 : Math.max(0, Math.min(1, b)) * 100}%;background:${b == null ? 'var(--axis)' : budgetColor(b)}` }))),
+      el('div', { class: 'minis' },
+        mini('1 h', pct(s.sli_1h), false, 'SLI sur la dernière heure'),
+        mini('Conso.', s.burn_1h == null ? '—' : `×${nf1.format(s.burn_1h)}`, s.burn_1h > 1, 'Consommation du budget sur 1 h (×1 = rythme prévu)'),
+        mini('Volume', s.volume == null ? '—' : nf0.format(s.volume), false, s.volume_unit)),
+      foot.length ? el('div', { class: 'slo-foot' }, foot) : '');
+  }));
+}
+
+async function refreshSlo() {
+  try { renderSlo(await api('/api/slo')); } catch { /* indicateur « En direct » géré par les autres boucles */ }
 }
 
 /* ------------------------------------------------------------------ boucles */
@@ -635,6 +744,8 @@ let resizeTimer;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => lastSeries && renderSeries(lastSeries), 150); });
 
 refreshState().then(refreshSeries);
+refreshSlo();
+setInterval(refreshSlo, 15000);
 setInterval(refreshState, 2000);
 setInterval(refreshSeries, 5000);
 </script>

@@ -30,6 +30,8 @@ PROBES = json.loads(os.environ["PROBES"])
 PORT = int(os.environ.get("PORT", "8080"))
 TIMEOUT = float(os.environ.get("PROBE_TIMEOUT", "3"))
 GRAFANA_URL = os.environ.get("GRAFANA_URL", "")
+# SLI/SLO/SLA : définitions générées par Terraform depuis slo.tf (mêmes requêtes que Grafana).
+SLO_DEFS = json.loads(os.environ.get("SLO_DEFS", '{"services": [], "sla": 0.99, "window_days": 30}'))
 PROM_URL = os.environ.get("PROMETHEUS_URL", "http://prometheus:9090").rstrip("/")
 BY_ID = {t["id"]: t for t in TARGETS}
 PLURAL = {"deployment": "deployments", "statefulset": "statefulsets"}
@@ -187,6 +189,77 @@ def series(minutes):
     return data
 
 
+def _query(expr):
+    qs = urllib.parse.urlencode({"query": expr})
+    with urllib.request.urlopen(f"{PROM_URL}/api/v1/query?{qs}", timeout=15) as resp:
+        result = json.loads(resp.read())["data"]["result"]
+    if not result:
+        return None  # aucune donnée (souvent : aucun trafic sur la fenêtre)
+    v = float(result[0]["value"][1])
+    return None if v != v else v  # NaN -> None
+
+
+_slo_cache = [0.0, None]
+
+
+def slo():
+    """SLI de chaque service sur la fenêtre SLO et sur 1 h, budget restant, burn rate."""
+    now = time.time()
+    if _slo_cache[1] and now - _slo_cache[0] < 15:
+        return _slo_cache[1]
+    jobs = []
+    for svc in SLO_DEFS["services"]:
+        jobs += [(svc["id"], "sli", svc["sli"]), (svc["id"], "sli_1h", svc["sli_1h"]),
+                 (svc["id"], "volume", svc["volume"])]
+        if svc.get("latency"):
+            jobs += [(svc["id"], "lat", svc["latency"]["sli"]), (svc["id"], "lat_1h", svc["latency"]["sli_1h"])]
+        for i, extra in enumerate(svc.get("extras") or []):
+            jobs.append((svc["id"], f"extra{i}", extra["expr"]))
+
+    def run(job):
+        sid, key, expr = job
+        try:
+            return sid, key, _query(expr), None
+        except Exception as e:
+            return sid, key, None, type(e).__name__
+
+    values, errors = {}, set()
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        for sid, key, value, error in pool.map(run, jobs):
+            values[(sid, key)] = value
+            if error:
+                errors.add(error)
+
+    services = []
+    for svc in SLO_DEFS["services"]:
+        sid, target = svc["id"], svc["slo"]
+        sli, sli_1h = values.get((sid, "sli")), values.get((sid, "sli_1h"))
+        allowed = 1 - target
+        services.append({
+            "id": sid, "name": svc["name"], "journey": svc["journey"], "why": svc["why"],
+            "slo": target, "sli": sli, "sli_1h": sli_1h,
+            # Budget d'erreur restant : 1 - (erreurs constatées / erreurs tolérées).
+            "budget": None if sli is None else 1 - (1 - sli) / allowed,
+            # Vitesse de consommation sur 1 h : 1 = on consomme exactement le budget prévu.
+            "burn_1h": None if sli_1h is None else (1 - sli_1h) / allowed,
+            "downtime_min": round(SLO_DEFS["window_days"] * 1440 * allowed),
+            "volume": values.get((sid, "volume")), "volume_unit": svc["volume_unit"],
+            "latency": None if not svc.get("latency") else {
+                "label": svc["latency"]["label"], "target": svc["latency"]["target"],
+                "sli": values.get((sid, "lat")), "sli_1h": values.get((sid, "lat_1h")),
+            },
+            "extras": [{"label": e["label"], "unit": e["unit"], "value": values.get((sid, f"extra{i}"))}
+                       for i, e in enumerate(svc.get("extras") or [])],
+        })
+    data = {
+        "window_days": SLO_DEFS["window_days"], "sla": SLO_DEFS["sla"],
+        "sla_downtime_min": round(SLO_DEFS["window_days"] * 1440 * (1 - SLO_DEFS["sla"])),
+        "services": services, "error": ", ".join(sorted(errors)) or None,
+    }
+    _slo_cache[:] = [now, data]
+    return data
+
+
 # --------------------------------------------------------------------------- HTTP
 
 def metrics():
@@ -243,6 +316,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "ok", "text/plain")
         elif self.path == "/api/state":
             self._send(200, json.dumps(snapshot()))
+        elif self.path == "/api/slo":
+            self._send(200, json.dumps(slo()))
         elif self.path.startswith("/api/series"):
             query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             try:
