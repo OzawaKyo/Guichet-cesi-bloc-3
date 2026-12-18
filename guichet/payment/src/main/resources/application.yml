@@ -34,6 +34,11 @@ management:
     tags:
       # Étiquette « application » sur toutes les métriques (filtrage dans Prometheus).
       application: ${spring.application.name}
+    distribution:
+      # Seuils de latence publiés en histogramme (http_server_requests_seconds_bucket) :
+      # SLI de latence = part des requêtes plus rapides que l'objectif (500 ms).
+      slo:
+        "[http.server.requests]": 100ms,300ms,500ms,1s
 
 payment:
   currency: eur

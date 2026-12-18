@@ -169,7 +169,7 @@ resource "kubernetes_config_map_v1" "grafana_dashboards" {
     labels    = merge(local.common_labels, local.grafana_labels)
   }
 
-  data = local.dashboards
+  data = merge(local.dashboards, local.slo_dashboard)
 }
 
 # --- Grafana -----------------------------------------------------------------

@@ -88,3 +88,11 @@ Requêtes utiles :
  - Site : http://172.16.119.11:30080
   - Prometheus : http://172.16.119.10:30090
   - Grafana : http://172.16.119.10:30091,  fontSet="fa-light" fontIcon="fa, fi" 
+=== SLI / SLO / SLA (Grafana : dossier Guichet > « Guichet — SLO ») ===
+SLI dispo   = requêtes sans 5xx / toutes les requêtes (hors /actuator), par service et global
+SLI latence = requêtes < 500 ms / toutes (paliers publiés par Spring : management.metrics.distribution.slo)
+SLO = 99,5 % dispo + 95 % < 500 ms sur 30 j  -> 216 min de panne tolérées
+SLA = 99 % dispo sur 30 j                    -> 432 min (engagement client, pénalités en dessous)
+Budget d'erreur = 1 - (1 - SLI) / (1 - SLO) ; burn rate > 14,4 sur 1 h = alerte
+Réglages : guichet/terraform/supervision/variables.tf (slo_availability, sla_availability,
+           slo_latency_seconds, slo_latency_target, slo_window_days) ; rétention Prometheus 35 j

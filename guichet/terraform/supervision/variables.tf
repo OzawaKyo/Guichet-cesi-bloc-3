@@ -45,7 +45,7 @@ variable "host_path" {
 variable "retention_time" {
   description = "Durée de conservation des métriques"
   type        = string
-  default     = "7d"
+  default     = "35d" # couvre la fenêtre SLO (30 jours) avec une marge
 }
 
 variable "retention_size" {
@@ -107,4 +107,51 @@ variable "grafana_anonymous_role" {
     condition     = var.grafana_anonymous_role == "Viewer"
     error_message = "L'accès anonyme est limité à Viewer (lecture seule)."
   }
+}
+
+# --- Objectifs de service (tableau « Guichet — SLO ») ---
+variable "slo_availability" {
+  description = "SLO : objectif interne de disponibilité, en % de requêtes sans erreur serveur"
+  type        = number
+  default     = 99.5
+
+  validation {
+    # Le SLO interne doit être plus exigeant que le SLA promis : marge avant pénalités.
+    condition     = var.slo_availability > var.sla_availability && var.slo_availability < 100
+    error_message = "Le SLO doit être strictement entre le SLA et 100 %."
+  }
+}
+
+variable "sla_availability" {
+  description = "SLA : disponibilité garantie aux clients, en % (moins exigeante que le SLO)"
+  type        = number
+  default     = 99
+
+  validation {
+    condition     = var.sla_availability > 0 && var.sla_availability < 100
+    error_message = "Le SLA doit être un pourcentage entre 0 et 100."
+  }
+}
+
+variable "slo_latency_seconds" {
+  description = "Seuil de latence du SLO (doit correspondre à un palier publié par Spring : 0.1, 0.3, 0.5 ou 1.0)"
+  type        = string
+  default     = "0.5"
+
+  validation {
+    condition     = contains(["0.1", "0.3", "0.5", "1.0"], var.slo_latency_seconds)
+    error_message = "Valeurs possibles : 0.1, 0.3, 0.5, 1.0 (paliers de management.metrics.distribution.slo)."
+  }
+}
+
+variable "slo_latency_target" {
+  description = "SLO de latence : % de requêtes plus rapides que le seuil"
+  type        = number
+  default     = 95
+}
+
+variable "slo_window_days" {
+  description = "Fenêtre de calcul des SLO, en jours"
+  type        = number
+  default     = 30
 }
