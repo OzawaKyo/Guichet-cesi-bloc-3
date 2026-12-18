@@ -1,2 +1,6 @@
 # Données locales de Vagrant : disques des VM, clés SSH privées, état
 .vagrant/
+# Secrets locaux (clés Stripe, tokens) : jamais dans git
+.env
+.env.*
+!.env.example

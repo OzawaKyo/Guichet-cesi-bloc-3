@@ -84,3 +84,7 @@ Requêtes utiles :
   sum by (app) (rate(http_server_requests_seconds_count[5m]))
   sum by (pod) (container_memory_working_set_bytes{namespace=~"guichet-.*", container!=""})
   100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+
+ - Site : http://172.16.119.11:30080
+  - Prometheus : http://172.16.119.10:30090
+  - Grafana : http://172.16.119.10:30091,  fontSet="fa-light" fontIcon="fa, fi" 

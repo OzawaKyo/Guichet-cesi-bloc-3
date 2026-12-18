@@ -104,3 +104,9 @@ variable "db_host_path" {
   type        = string
   default     = "/srv/guichet/catalogue-db"
 }
+
+variable "timezone" {
+  description = "Fuseau horaire de l'application (heures affichées aux utilisateurs)"
+  type        = string
+  default     = "Europe/Paris"
+}

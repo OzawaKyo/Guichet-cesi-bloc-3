@@ -96,3 +96,15 @@ variable "grafana_admin_user" {
   type        = string
   default     = "admin"
 }
+
+variable "grafana_anonymous_role" {
+  description = "Rôle des visiteurs sans login (lecture seule uniquement)"
+  type        = string
+  default     = "Viewer"
+
+  validation {
+    # Sans login, n'importe qui sur le réseau y accède : jamais de droits d'écriture.
+    condition     = var.grafana_anonymous_role == "Viewer"
+    error_message = "L'accès anonyme est limité à Viewer (lecture seule)."
+  }
+}

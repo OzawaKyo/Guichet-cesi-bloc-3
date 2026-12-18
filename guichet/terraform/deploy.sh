@@ -2,14 +2,14 @@
 # Déploie les services Guichet sur le cluster avec les images de ghcr.io.
 #
 # Usage : ./deploy.sh [tag] [service...]
-#   ./deploy.sh 0.3.0              -> supervision + kafka + les 4 services en 0.3.0
-#   ./deploy.sh 0.3.0 supervision  -> seulement Prometheus
-#   ./deploy.sh 0.3.0 front        -> seulement le front
-#   AUTO_APPROVE=1 ./deploy.sh     -> sans confirmation de terraform
+#   ./deploy.sh 0.4.0                       -> supervision + kafka + les 4 services
+#   ./deploy.sh 0.4.0 payment               -> seulement le paiement
+#   CONFIRM=1 ./deploy.sh 0.4.0             -> demande « yes » avant chaque apply
 #
-# Demandés sans s'afficher (sauf s'ils sont déjà exportés) :
-#   - TF_VAR_registry_token   token GitHub read:packages (vide si packages publics)
-#   - TF_VAR_stripe_secret_key clé Stripe de TEST (sk_test_...), pour le service payment
+# Secrets lus dans .env (copier .env.example) :
+#   STRIPE_SECRET_KEY      clé Stripe de TEST (sk_test_...), requise pour payment
+#   STRIPE_WEBHOOK_SECRET  optionnel (whsec_...)
+#   REGISTRY_TOKEN         optionnel (packages GitHub privés)
 
 # Lancé avec `sh` (dash sur Ubuntu) : on se relance avec bash.
 if [ -z "${BASH_VERSION:-}" ]; then exec bash "$0" "$@"; fi
@@ -32,30 +32,44 @@ REGISTRY="ghcr.io"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 VAGRANT_DIR="${HERE}/../.."
 
-# --- Token -----------------------------------------------------------------
-# Packages publics : laisser vide. Packages privés : token avec read:packages.
-if [[ -z "${TF_VAR_registry_token:-}" ]]; then
-  read -rsp "Token GitHub (read:packages) — Entrée si les packages sont publics : " TF_VAR_registry_token
-  echo
-fi
-if [[ -n "${TF_VAR_registry_token}" ]]; then
-  export TF_VAR_registry_token
-else
-  # Variable absente = null côté Terraform : pas de secret de registre.
-  unset TF_VAR_registry_token
-  echo "(pas de token : images publiques attendues)"
+# --- Secrets : lus dans .env (à côté du script), jamais affichés ------------
+# Voir .env.example. Les variables déjà exportées dans le shell sont prioritaires.
+ENV_FILE="${HERE}/.env"
+if [[ -f "${ENV_FILE}" ]]; then
+  # Lecture ligne à ligne (pas de `source` : le fichier n'est jamais exécuté).
+  while IFS='=' read -r key value || [[ -n "${key}" ]]; do
+    key="${key//[[:space:]]/}"
+    [[ -z "${key}" || "${key}" == \#* ]] && continue
+    value="${value%$'\r'}"
+    value="${value#\"}"; value="${value%\"}"
+    value="${value#\'}"; value="${value%\'}"
+    case "${key}" in
+      STRIPE_SECRET_KEY)     : "${TF_VAR_stripe_secret_key:=${value}}" ;;
+      STRIPE_WEBHOOK_SECRET) : "${TF_VAR_stripe_webhook_secret:=${value}}" ;;
+      REGISTRY_TOKEN)        : "${TF_VAR_registry_token:=${value}}" ;;
+    esac
+  done < "${ENV_FILE}"
 fi
 
-# --- Clé Stripe (service payment) -----------------------------------------
+# Token de registre : vide = packages publics (pas de secret de registre).
+if [[ -n "${TF_VAR_registry_token:-}" ]]; then
+  export TF_VAR_registry_token
+else
+  unset TF_VAR_registry_token
+fi
+
+# Webhook Stripe : optionnel.
+if [[ -n "${TF_VAR_stripe_webhook_secret:-}" ]]; then
+  export TF_VAR_stripe_webhook_secret
+fi
+
+# Clé Stripe : obligatoire seulement si on déploie le service payment.
 if [[ " ${SERVICES[*]} " == *" payment "* ]]; then
-  if [[ -z "${TF_VAR_stripe_secret_key:-}" ]]; then
-    read -rsp "Clé secrète Stripe de TEST (sk_test_...) : " TF_VAR_stripe_secret_key
-    echo
-  fi
-  case "${TF_VAR_stripe_secret_key}" in
+  case "${TF_VAR_stripe_secret_key:-}" in
     sk_test_*|rk_test_*) export TF_VAR_stripe_secret_key ;;
     sk_live_*|rk_live_*) echo "Clé Stripe LIVE refusée : utilisez une clé de test." >&2; exit 1 ;;
-    *) echo "Clé Stripe invalide (attendu : sk_test_...)." >&2; exit 1 ;;
+    "") echo "STRIPE_SECRET_KEY manquante : copiez .env.example en .env et remplissez-la." >&2; exit 1 ;;
+    *) echo "STRIPE_SECRET_KEY invalide (attendu : sk_test_...)." >&2; exit 1 ;;
   esac
 fi
 
@@ -92,8 +106,9 @@ done
 [[ ${ok} -eq 1 ]] || exit 1
 
 # --- Déploiement, un projet Terraform à la fois ----------------------------
+# Sans confirmation par défaut. CONFIRM=1 pour relire chaque plan et taper « yes ».
 APPLY_ARGS=(-input=false)
-[[ "${AUTO_APPROVE:-0}" == "1" ]] && APPLY_ARGS+=(-auto-approve)
+[[ "${CONFIRM:-0}" == "1" ]] || APPLY_ARGS+=(-auto-approve)
 
 for svc in "${SERVICES[@]}"; do
   echo

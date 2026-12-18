@@ -215,6 +215,16 @@ resource "kubernetes_deployment_v1" "api" {
   spec {
     replicas = var.replicas
 
+    # Workers à court de mémoire : on arrête un ancien pod avant d'en créer un
+    # nouveau (pas de pod en plus pendant la mise à jour).
+    strategy {
+      type = "RollingUpdate"
+      rolling_update {
+        max_surge       = "0"
+        max_unavailable = "1"
+      }
+    }
+
     selector {
       match_labels = local.api_labels
     }
@@ -301,6 +311,13 @@ resource "kubernetes_deployment_v1" "api" {
           env {
             name  = "JAVA_TOOL_OPTIONS"
             value = "-XX:MaxRAMPercentage=75"
+          }
+
+          # Les dates (délai de paiement, création…) sont stockées sans fuseau :
+          # la JVM doit être à l'heure des utilisateurs, pas en UTC.
+          env {
+            name  = "TZ"
+            value = var.timezone
           }
 
           # Spring Boot active /actuator/health/liveness et /readiness sur Kubernetes.

@@ -265,8 +265,11 @@ resource "kubernetes_deployment_v1" "grafana" {
 
           dynamic "env" {
             for_each = {
-              GF_USERS_ALLOW_SIGN_UP                    = "false"
-              GF_AUTH_ANONYMOUS_ENABLED                 = "false"
+              GF_USERS_ALLOW_SIGN_UP = "false"
+              # Accès sans login ; le compte admin reste disponible via « Sign in ».
+              GF_AUTH_ANONYMOUS_ENABLED                 = "true"
+              GF_AUTH_ANONYMOUS_ORG_NAME                = "Main Org."
+              GF_AUTH_ANONYMOUS_ORG_ROLE                = var.grafana_anonymous_role
               GF_ANALYTICS_REPORTING_ENABLED            = "false"
               GF_ANALYTICS_CHECK_FOR_UPDATES            = "false"
               GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES     = "false"

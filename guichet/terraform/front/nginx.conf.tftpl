@@ -1,3 +1,11 @@
+# Port vu par le navigateur (30080 via NodePort), transmis aux services Spring :
+# avec X-Forwarded-Proto, Spring suppose sinon le port 80, et refuse les POST
+# du front comme venant d'une autre origine (CORS 403).
+map $http_host $forwarded_port {
+    ~:(?<port>\d+)$ $port;
+    default         80;
+}
+
 server {
     listen 8080;
     server_name _;
@@ -15,9 +23,10 @@ server {
         resolver ${dns_ip} valid=10s ipv6=off;
         set $payment ${payment_url};
         proxy_pass $payment;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Port $forwarded_port;
     }
 
     # API du service réservation (préfixe plus long : prioritaire sur /api/).
@@ -25,9 +34,10 @@ server {
         resolver ${dns_ip} valid=10s ipv6=off;
         set $reservation ${reservation_url};
         proxy_pass $reservation;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Port $forwarded_port;
     }
 
     # API du catalogue. L'URL passe par une variable + resolver : le nom n'est
@@ -37,9 +47,10 @@ server {
         resolver ${dns_ip} valid=10s ipv6=off;
         set $catalogue ${catalogue_url};
         proxy_pass $catalogue;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Port $forwarded_port;
     }
 
     # Fichiers générés par Angular (noms hashés) : cache long.

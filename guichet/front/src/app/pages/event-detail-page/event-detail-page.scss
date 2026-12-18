@@ -92,8 +92,13 @@
     margin: 0.15rem 0 0;
     font-weight: 600;
 
+    // Majuscule seulement en début de date (« Vendredi 12 février », pas « Février » ni « À »).
     time {
-      text-transform: capitalize;
+      display: inline-block;
+
+      &::first-letter {
+        text-transform: uppercase;
+      }
     }
   }
 }
